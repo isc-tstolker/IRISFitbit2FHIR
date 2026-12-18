@@ -13,7 +13,7 @@ Index UserIdIndex On UserId [ Unique ];
 Property AccessToken As %String(MAXLEN = "");
 
 /// Refresh Token
-Property RefreshToken As %String(MAXLEN = 80);
+Property RefreshToken As %String(MAXLEN = "");
 
 /// ExpiryDateTime
 Property UTCExpiryDateTime As %String;
@@ -28,10 +28,8 @@ Property Timezone As %String;
 Property LastSynchronized As %String;
 
 /// CreateOrUpdateUser
-ClassMethod CreateOrUpdateUserFromToken(token As %DynamicObject) As %Status
+ClassMethod CreateOrUpdateUserFromToken(userId As %String, token As %DynamicObject) As %Status
 {
-    set userId = token."user_id"
-
     if ..UserIdIndexExists(userId)
     {
         set userToken = ..UserIdIndexOpen(userId)
@@ -49,7 +47,10 @@ ClassMethod CreateOrUpdateUserFromToken(token As %DynamicObject) As %Status
 ClassMethod UpdateUserFromToken(userToken As Fitbit.DB.UserTokens, token As %DynamicObject) As %Status
 {
     set userToken.AccessToken = token."access_token"
-    set userToken.RefreshToken = token."refresh_token"
+    if token."refresh_token" '= ""
+    {
+        set userToken.RefreshToken = token."refresh_token"
+    }
     set timeinseconds = ##class(%OAuth2.Utils).TimeInSeconds($ZTIMESTAMP, (token."expires_in" - 10))
     set userToken.UTCExpiryDateTime = $ZDATETIME($ZDATETIMEH(timeinseconds, -2), 3, 5)
     set userToken.Scopes = token.scope
@@ -68,6 +69,8 @@ ClassMethod GetAccessTokenForUser(userId As %String) As %String
         set now = ##class(%OAuth2.Utils).TimeInSeconds($ZTIMESTAMP, -10)
         set expiry = $ZDATETIME($ZDATETIMEH(userToken.UTCExpiryDateTime, 3, 5), -2)
         #; W "now: ",now,"; expiry: ",expiry,!
+
+        $$$TRACE("now: "_now_" expiry: "_expiry)
 
         if now >= expiry
         {
@@ -90,6 +93,7 @@ ClassMethod GetAccessTokenForUser(userId As %String) As %String
             }
         }
 
+        $$$TRACE("Returning AccessToken for user " _ userId _ ": " _ userToken.AccessToken)
         return userToken.AccessToken
     }
 

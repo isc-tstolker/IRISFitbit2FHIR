@@ -3,7 +3,7 @@ Class Fitbit.Api.Client.requests.GenericRequest Extends (Ens.Request, %JSON.Adap
 {
 
 /// Fitbit UserId
-Property UserId As %String(%JSONFIELDNAME = "ownerId") [ InitialExpression = "4D8CR2" ];
+Property UserId As %String(%JSONFIELDNAME = "ownerId") [ InitialExpression = "101341396543834406622" ];
 
 /// Sync or Async?
 Property Async As %Boolean(%JSONINCLUDE = "NONE") [ InitialExpression = 0 ];

@@ -1,3 +1,5 @@
+Include Ensemble
+
 /// Page called after redirection
 Class Fitbit.OAuth2Redirect Extends %CSP.Page
 {
@@ -17,16 +19,20 @@ ClassMethod OnPage() As %Status
 		return ..ErrorPage("GetToken failed:", sc)
 	}
 
-	set sc = ##class(Fitbit.DB.UserTokens).CreateOrUpdateUserFromToken(token)
+	set userId = ..GetUserIdFromIdToken(token."id_token")
+
+	set sc = ##class(Fitbit.DB.UserTokens).CreateOrUpdateUserFromToken(userId, token)
 
 	if $$$ISERR(sc)
 	{
 		return ..ErrorPage("Failed to store token:", sc)
 	}
 
+
+
 	// Now also call BP AddOrUpdateUser
 
-	do ##class(Fitbit.BS.StartProcessService).StartAddOrUpdateUserProcess(token."user_id")
+	do ##class(Fitbit.BS.StartProcessService).StartAddOrUpdateUserProcess(userId)
 
 	&html<<!doctype html>
 <html>
@@ -48,6 +54,14 @@ ClassMethod OnPage() As %Status
 </html>>
 	
 	return $$$OK
+}
+
+/// Extract user ID from Google id_token JWT payload
+ClassMethod GetUserIdFromIdToken(idToken As %String) As %String
+{
+    set decoded = $ZCONVERT($$$BASE64URLDECODE($PIECE(idToken, "." , 2)), "I", "UTF8")
+    set claims = ##class(%DynamicAbstractObject).%FromJSON(decoded)
+    return claims."sub"
 }
 
 /// Displays an error.

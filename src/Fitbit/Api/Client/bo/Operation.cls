@@ -4,14 +4,6 @@ Include (%occErrors, %occStatus)
 Class Fitbit.Api.Client.bo.Operation Extends Ens.BusinessOperation [ Inheritance = left, ProcedureBlock ]
 {
 
-Property OAuth2ClientID As %String(MAXLEN = 50) [ InitialExpression = "227P83" ];
-
-Property OAuth2ClientSecret As %String(MAXLEN = 50) [ InitialExpression = "5a68a11c251c8e313bae0783005237da" ];
-
-Property RedirectUrl As %String(MAXLEN = 100) [ InitialExpression = "https://iris.dev.iscdev.nl/csp/healthshare/fitbit/Fitbit.OAuth2Redirect.cls" ];
-
-Property VerificationCode As %String(MAXLEN = 100) [ InitialExpression = "1c38222aa3cef332c9085552d29bc3d1637ab123b39651a92278a971e0a86340" ];
-
 /// Requested scopes
 Property activity As %Boolean [ InitialExpression = 1 ];
 
@@ -41,7 +33,7 @@ Property temperature As %Boolean [ InitialExpression = 1 ];
 
 Property weight As %Boolean [ InitialExpression = 1 ];
 
-Parameter SETTINGS = "OAuth2ClientID:Fitbit,OAuth2ClientSecret:Fitbit,RedirectUrl:Fitbit,VerificationCode:Fitbit,activity:Fitbit Requested Scopes,activity:Fitbit Requested Scopes,cardio_fitness:Fitbit Requested Scopes,electrocardiogram:Fitbit Requested Scopes,heartrate:Fitbit Requested Scopes,location:Fitbit Requested Scopes,nutrition:Fitbit Requested Scopes,oxygen_saturation:Fitbit Requested Scopes,profile:Fitbit Requested Scopes,respiratory_rate:Fitbit Requested Scopes,settings:Fitbit Requested Scopes,sleep:Fitbit Requested Scopes,social:Fitbit Requested Scopes,temperature:Fitbit Requested Scopes,weight:Fitbit Requested Scopes";
+Parameter SETTINGS = "activity:Fitbit Requested Scopes,activity:Fitbit Requested Scopes,cardio_fitness:Fitbit Requested Scopes,electrocardiogram:Fitbit Requested Scopes,heartrate:Fitbit Requested Scopes,location:Fitbit Requested Scopes,nutrition:Fitbit Requested Scopes,oxygen_saturation:Fitbit Requested Scopes,profile:Fitbit Requested Scopes,respiratory_rate:Fitbit Requested Scopes,settings:Fitbit Requested Scopes,sleep:Fitbit Requested Scopes,social:Fitbit Requested Scopes,temperature:Fitbit Requested Scopes,weight:Fitbit Requested Scopes";
 
 Parameter ADAPTER = "EnsLib.HTTP.OutboundAdapter";
 
@@ -68,22 +60,14 @@ ClassMethod GetConfigValue(name As %String, doEncode As %Boolean = 1) As %String
 }
 
 /// Get Requested Scopes by adding the set items in a string
+/// Old	New
+/// activity	https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly
+/// heartrate, weight, temperature, etc.	https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly
+/// sleep	https://www.googleapis.com/auth/googlehealth.sleep.readonly
+/// profile	https://www.googleapis.com/auth/googlehealth.profile.readonly
 ClassMethod GetRequestedScopes() As %Status
 {
-	set totalScopes = "activity cardio_fitness electrocardiogram heartrate location nutrition oxygen_saturation profile respiratory_rate settings sleep social temperature weight"
-	set requestedScopes = ""
-
-	for index = 1:1:$LENGTH(totalScopes, " ")
-	{
-		set scope = $PIECE(totalScopes, " ", index)
-
-		if ##class(Ens.Director).GetItemSettingValue("||FitbitWebAPI", "Host", scope, .sc)
-		{
-			set requestedScopes = requestedScopes _ scope _ " "
-		}
-	}
-
-	return $EXTRACT(requestedScopes, 1, *-1)
+	return "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.profile.readonly"
 }
 
 /// Implement operationId : UpdateBodyFatGoal
@@ -1072,8 +1056,9 @@ Method zzHandleRequest(requestMessage As Fitbit.Api.Client.requests.GenericReque
 		return $$$ERROR($$$GeneralError, "User " _ requestMessage.UserId _ " has not been authorized yet")
 	}
 
-	do pHttpRequestIn.AuthorizationSet("Bearer " _ accessToken)
+	set pHttpRequestIn.Authorization = "Bearer " _ accessToken
 	#; set pHttpRequestIn.FollowRedirect = 1
+	#; set pHttpRequestIn.InitiateAuthentication = "Bearer"
 
 	set sc = ..Adapter.SendFormDataArray(.pHttpResponse, method, pHttpRequestIn, , , ..Adapter.URL _ requestMessage.%URL)
 

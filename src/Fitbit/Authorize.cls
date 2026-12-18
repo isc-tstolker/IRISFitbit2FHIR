@@ -6,12 +6,12 @@ Class Fitbit.Authorize Extends %CSP.Page
 ClassMethod OnPage() As %Status [ ServerOnly = 1 ]
 {
 	&html<<html>
-	<head><title>Fitbit OAuth2 Authorization</title>
+	<head><title>Google Health OAuth2 Authorization</title>
 	#(..Style())#
 	</head>
 	<body>
 	<header>
-	<h1>Click the Authorize button to login to Fitbit and grant access to your data</h1>
+	<h1>Click the Authorize button to login to Google Health and grant access to your data</h1>
 	<form method=post action=""><button name=authorize type=submit>Authorize</button></form>
 	</header>
 	</body>
@@ -51,6 +51,20 @@ ClassMethod Style() As %String
 	return ""
 }
 
+/// Google Health Configuration
+ClassMethod GetConfig() As %DynamicObject [ CodeMode = Expression ]
+{
+{
+	"client_id": "21595084277-sjf3mf1ug9poi69j1qtg78ac18i2rhhu.apps.googleusercontent.com",
+	"project_id": "irisfitbit2fhir",
+	"auth_uri": "https://accounts.google.com/o/oauth2/auth",
+	"token_uri": "https://oauth2.googleapis.com/token",
+	"auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+	"client_secret": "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",
+	"redirect_uri": "https://iris.dev.iscdev.nl/csp/healthshare/fitbit/Fitbit.OAuth2Redirect.cls"
+}
+}
+
 /// OnPreHTTP
 ClassMethod OnPreHTTP() As %Boolean [ ServerOnly = 1 ]
 {
@@ -66,12 +80,17 @@ ClassMethod OnPreHTTP() As %Boolean [ ServerOnly = 1 ]
 			set codeVerifier = ##class(%OAuth2.Utils).Base64UrlEncode($System.Encryption.GenCryptRand(32))
 			do %session.Set("CodeVerifier", codeVerifier)  // Keep in session
 
-			set %response.Redirect = "https://www.fitbit.com/oauth2/authorize?response_type=code" _
-									"&client_id=" _  ##class(Fitbit.Api.Client.bo.Operation).GetConfigValue("OAuth2ClientID") _
-									"&redirect_uri=" _ ##class(Fitbit.Api.Client.bo.Operation).GetConfigValue("RedirectUrl", 0) _
+			set config = ##class(Fitbit.Authorize).GetConfig()
+
+			set %response.Redirect = config."auth_uri" _
+								    "?response_type=code" _
+									"&client_id=" _  config."client_id" _
+									"&redirect_uri=" _ config."redirect_uri" _
 									"&code_challenge=" _ ##class(%OAuth2.Utils).Base64UrlEncode($System.Encryption.SHAHash(256, codeVerifier)) _
 									"&code_challenge_method=S256" _
-									"&scope=" _ ##class(Fitbit.Api.Client.bo.Operation).GetConfigValue("DefaultScope") _
+									"&scope=openid " _ ##class(Fitbit.Api.Client.bo.Operation).GetRequestedScopes() _
+									"&access_type=offline" _
+									"&prompt=consent" _
 									"&state=" _ "sate"
 
 		}
