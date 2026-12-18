@@ -27,23 +27,23 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 		set scopes = ##class(Fitbit.DB.UserTokens).GetScopesForUser(pRequest.UserId)
 
 		// Determine if these Subscriptions already exist, otherwise add!
-		#dim subscriptions as Fitbit.Api.Client.model.Subscriptions = ..GetSubscriptions(pRequest.UserId)
+		#; #dim subscriptions as Fitbit.Api.Client.model.Subscriptions = ..GetSubscriptions(pRequest.UserId)
 
-		if (scopes [ "activity") && (scopes [ "nutrition") && (scopes [ "profile") && (scopes [ "settings") && (scopes [ "sleep") && (scopes [ "weight")
-		{
-			do subscriptions.Subscribe($THIS, pRequest.UserId ) // Subscribe all
-		}
-		else // Subscribe what is allowed
-		{
-			if scopes [ "activity" { do subscriptions.Subscribe($THIS, pRequest.UserId , "activities") }
-			if scopes [ "weight" { do subscriptions.Subscribe($THIS, pRequest.UserId , "body") }
-			if scopes [ "nutrition" { do subscriptions.Subscribe($THIS, pRequest.UserId , "foods") }
-			if scopes [ "sleep" { do subscriptions.Subscribe($THIS, pRequest.UserId , "sleep") }
+		#; if (scopes [ "activity") && (scopes [ "nutrition") && (scopes [ "profile") && (scopes [ "settings") && (scopes [ "sleep") && (scopes [ "weight")
+		#; {
+		#; 	do subscriptions.Subscribe($THIS, pRequest.UserId ) // Subscribe all
+		#; }
+		#; else // Subscribe what is allowed
+		#; {
+		#; 	if scopes [ "activity" { do subscriptions.Subscribe($THIS, pRequest.UserId , "activities") }
+		#; 	if scopes [ "weight" { do subscriptions.Subscribe($THIS, pRequest.UserId , "body") }
+		#; 	if scopes [ "nutrition" { do subscriptions.Subscribe($THIS, pRequest.UserId , "foods") }
+		#; 	if scopes [ "sleep" { do subscriptions.Subscribe($THIS, pRequest.UserId , "sleep") }
 
-			do subscriptions.Subscribe($THIS, pRequest.UserId , "userRevokedAccess") // Always allowed
-		}
+		#; 	do subscriptions.Subscribe($THIS, pRequest.UserId , "userRevokedAccess") // Always allowed
+		#; }
 
-		do subscriptions.DeleteUnusedSubscriptions($THIS)
+		#; do subscriptions.DeleteUnusedSubscriptions($THIS)
 
 		if ..GetUserData '= ""
 		{

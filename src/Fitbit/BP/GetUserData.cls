@@ -21,22 +21,33 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 
 		if scopes [ "profile"
 		{
+			set accessToken = ##class(Fitbit.DB.UserTokens).GetTokenForUser(pRequest.UserId)
+
+			if (accessToken = "")
+			{
+				return $$$ERROR($$$GeneralError, "User " _ pRequest.UserId _ " has not been authorized yet")
+			}
+
 			set profile = ..GetProfile(pRequest.UserId) // Get User profile
-			$$$ThrowOnError(##class(Fitbit.DB.UserTokens).UpdateTimezone(pRequest.UserId, profile.Timezone))
-			do ..CreateOrUpdatePatient(profile)
-			do ..CreateOrUpdateHeightObservation(profile.UserId, profile.Timezone, profile.Height)
+			set profile.Timezone = "Europe/Amsterdam"
+			set profile.MemberSince = $ZDATE($ZDATEH(profile.membershipStartDate.year _ "-" _ profile.membershipStartDate.month _ "-" _ profile.membershipStartDate.day, 3), 3)
+
+			#; $$$ThrowOnError(##class(Fitbit.DB.UserTokens).UpdateTimezone(pRequest.UserId, profile.Timezone))
+			do ..CreateOrUpdatePatient(accessToken)
+			#; do ..CreateOrUpdateHeightObservation(pRequest.UserId, profile.Timezone, profile.Height)
 		}
 		else // Assume defaults
 		{
-			set profile = ##class(Fitbit.Api.Client.model.Profile).%New()
-			set profile.Timezone = "Europe/Amsterdam"
-			set profile.MemberSince = $ZDATE(-366 + $H, 3) // Assume data for one year
+			set profile = {
+				"Timezone": "Europe/Amsterdam",
+				"MemberSince": ($ZDATE(-366 + $H, 3)) // Get data for one year
+			}
 		}
 
-		if scopes [ "settings"
-		{
-			do ..GetAndSaveDevices(pRequest.UserId, profile.Timezone)
-		}
+		#; if scopes [ "settings"
+		#; {
+		#; 	do ..GetAndSaveDevices(pRequest.UserId, profile.Timezone)
+		#; }
 
 		if (startdate = "") || (startdate = $CHAR(0))
 		{
@@ -50,7 +61,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			do ..SyncActivity(pRequest.UserId, profile.Timezone, startdate)
 		}
 
-		if scopes [ "weight"
+		if scopes [ "health"
 		{
 			do ..SyncWeight(pRequest.UserId, profile.Timezone, startdate)
 		}
@@ -68,7 +79,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 }
 
 /// Save the Fitbit profile as FHIR Patient
-Method CreateOrUpdatePatient(profile As Fitbit.Api.Client.model.Profile)
+Method CreateOrUpdatePatient(profile As Fitbit.DB.UserTokens)
 {
 	set patient = {
 		"resourceType": "Patient",
@@ -83,36 +94,32 @@ Method CreateOrUpdatePatient(profile As Fitbit.Api.Client.model.Profile)
 		"name": [
 			{
 				"use": "official",
-				"text": (profile.FullName),
-				"family": (profile.LastName),
-				"given": [ (profile.FirstName) ]
-			},
-			{
-				"use": "usual",
-				"text": (profile.DisplayName)
-			}
-		],
-		"gender": ($ZCONVERT(profile.Gender, "L")),
-		"birthDate": (profile.DateOfBirth),
-		"address": [
-			{
-				"country": (profile.Country)
-			}
-		],
-		"communication": [
-			{
-				"language": {
-					"coding": [
-						{
-							"system": "urn:ietf:bcp:47",
-							"code": ($Replace(profile.LanguageLocale, "_", "-"))
-						}
-					]
-				}
+				"text": (profile.name),
+				"family": (profile.family),
+				"given": [ (profile.given) ]
 			}
 		]
+		#; "birthDate": (profile.DateOfBirth),
+		#; "address": [
+		#; 	{
+		#; 		"country": (profile.Country)
+		#; 	}
+		#; ],
+		#; "communication": [
+		#; 	{
+		#; 		"language": {
+		#; 			"coding": [
+		#; 				{
+		#; 					"system": "urn:ietf:bcp:47",
+		#; 					"code": ($Replace(profile.LanguageLocale, "_", "-"))
+		#; 				}
+		#; 			]
+		#; 		}
+		#; 	}
+		#; ]
 	}
-	do patient.%Set("active", profile.IsUserVisible, "boolean")
+
+	#; do patient.%Set("active", profile.IsUserVisible, "boolean")
 
 	if (..SendFHIRResource("PUT", patient, "Patient/" _ profile.UserId) = "")
 	{
@@ -121,7 +128,7 @@ Method CreateOrUpdatePatient(profile As Fitbit.Api.Client.model.Profile)
 }
 
 /// Get the users profile
-Method GetProfile(userId As %String) As Fitbit.Api.Client.model.Profile
+Method GetProfile(userId As %String) As %DynamicObject
 {
 	set request = ##class(Fitbit.Api.Client.requests.getProfile).%New()
 	set request.UserId = userId
@@ -130,7 +137,7 @@ Method GetProfile(userId As %String) As Fitbit.Api.Client.model.Profile
 
 	#dim response as Fitbit.Api.Client.responses.getProfile
 
-	return response.User.Profile
+	return {}.%FromJSON(response.body)
 }
 
 /// Sync historic Activity Observations

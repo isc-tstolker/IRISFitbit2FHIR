@@ -4,11 +4,11 @@ Include HS.FHIRServer
 Class Fitbit.BP.FHIRBase Extends (Ens.BusinessProcess, Fitbit.Util.FHIRClientHelper)
 {
 
-Parameter PatientIdentifierSystem = "https://www.fitbit.com/identifiers/user-id";
+Parameter PatientIdentifierSystem = "https://health.googleapis.com/identifiers/user-id";
 
-Parameter DeviceIdentifierSystem = "https://www.fitbit.com/identifiers/DeviceId";
+Parameter DeviceIdentifierSystem = "https://health.googleapis.com/identifiers/DeviceId";
 
-Parameter ObservationIdentifierSystem = "https://www.fitbit.com/identifiers/logId";
+Parameter ObservationIdentifierSystem = "https://health.googleapis.com/identifiers/logId";
 
 Parameter Steps = "41950-7|Number of steps in 24 Hours, Measured|/d";
 

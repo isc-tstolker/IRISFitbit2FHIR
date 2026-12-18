@@ -19,16 +19,12 @@ ClassMethod OnPage() As %Status
 		return ..ErrorPage("GetToken failed:", sc)
 	}
 
-	set userId = ..GetUserIdFromIdToken(token."id_token")
-
-	set sc = ##class(Fitbit.DB.UserTokens).CreateOrUpdateUserFromToken(userId, token)
+	set sc = ##class(Fitbit.DB.UserTokens).CreateOrUpdateUserFromToken(token, .userId)
 
 	if $$$ISERR(sc)
 	{
 		return ..ErrorPage("Failed to store token:", sc)
 	}
-
-
 
 	// Now also call BP AddOrUpdateUser
 
@@ -54,14 +50,6 @@ ClassMethod OnPage() As %Status
 </html>>
 	
 	return $$$OK
-}
-
-/// Extract user ID from Google id_token JWT payload
-ClassMethod GetUserIdFromIdToken(idToken As %String) As %String
-{
-    set decoded = $ZCONVERT($$$BASE64URLDECODE($PIECE(idToken, "." , 2)), "I", "UTF8")
-    set claims = ##class(%DynamicAbstractObject).%FromJSON(decoded)
-    return claims."sub"
 }
 
 /// Displays an error.

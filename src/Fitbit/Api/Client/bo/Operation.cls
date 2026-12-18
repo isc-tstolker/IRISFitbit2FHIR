@@ -4,6 +4,8 @@ Include (%occErrors, %occStatus)
 Class Fitbit.Api.Client.bo.Operation Extends Ens.BusinessOperation [ Inheritance = left, ProcedureBlock ]
 {
 
+Property VerificationCode As %String(MAXLEN = 100) [ InitialExpression = "1c38222aa3cef332c9085552d29bc3d1637ab123b39651a92278a971e0a86340" ];
+
 /// Requested scopes
 Property activity As %Boolean [ InitialExpression = 1 ];
 
@@ -33,7 +35,7 @@ Property temperature As %Boolean [ InitialExpression = 1 ];
 
 Property weight As %Boolean [ InitialExpression = 1 ];
 
-Parameter SETTINGS = "activity:Fitbit Requested Scopes,activity:Fitbit Requested Scopes,cardio_fitness:Fitbit Requested Scopes,electrocardiogram:Fitbit Requested Scopes,heartrate:Fitbit Requested Scopes,location:Fitbit Requested Scopes,nutrition:Fitbit Requested Scopes,oxygen_saturation:Fitbit Requested Scopes,profile:Fitbit Requested Scopes,respiratory_rate:Fitbit Requested Scopes,settings:Fitbit Requested Scopes,sleep:Fitbit Requested Scopes,social:Fitbit Requested Scopes,temperature:Fitbit Requested Scopes,weight:Fitbit Requested Scopes";
+Parameter SETTINGS = "VerificationCode:Fitbit,activity:Fitbit Requested Scopes,activity:Fitbit Requested Scopes,cardio_fitness:Fitbit Requested Scopes,electrocardiogram:Fitbit Requested Scopes,heartrate:Fitbit Requested Scopes,location:Fitbit Requested Scopes,nutrition:Fitbit Requested Scopes,oxygen_saturation:Fitbit Requested Scopes,profile:Fitbit Requested Scopes,respiratory_rate:Fitbit Requested Scopes,settings:Fitbit Requested Scopes,sleep:Fitbit Requested Scopes,social:Fitbit Requested Scopes,temperature:Fitbit Requested Scopes,weight:Fitbit Requested Scopes";
 
 Parameter ADAPTER = "EnsLib.HTTP.OutboundAdapter";
 

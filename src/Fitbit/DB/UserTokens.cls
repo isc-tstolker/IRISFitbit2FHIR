@@ -27,9 +27,43 @@ Property Timezone As %String;
 /// LastSynchronized date everything was pulled
 Property LastSynchronized As %String;
 
+/// Email
+Property email As %String(MAXLEN = "");
+
+/// Name
+Property name As %String(MAXLEN = "");
+
+/// Given Name
+Property given As %String(MAXLEN = "");
+
+/// Family name
+Property family As %String(MAXLEN = "");
+
 /// CreateOrUpdateUser
-ClassMethod CreateOrUpdateUserFromToken(userId As %String, token As %DynamicObject) As %Status
+ClassMethod CreateOrUpdateUserFromToken(token As %DynamicObject, Output userId As %String) As %Status
 {
+    set decoded = $ZCONVERT($$$BASE64URLDECODE($PIECE(token."id_token", "." , 2)), "I", "UTF8")
+    set claims = ##class(%DynamicAbstractObject).%FromJSON(decoded)
+
+    #; $$$TRACE("Decoded claims: " _ claims.%ToJSON())
+    #; set sample = {
+    #;     "iss": "https://accounts.google.com",
+    #;     "azp": "21595084277-sjf3mf1ug9poi69j1qtg78ac18i2rhhu.apps.googleusercontent.com",
+    #;     "aud": "21595084277-sjf3mf1ug9poi69j1qtg78ac18i2rhhu.apps.googleusercontent.com",
+    #;     "sub": "101341396543834406622",
+    #;     "email": "tstolker@gmail.com",
+    #;     "email_verified": true,
+    #;     "at_hash": "jEd3SCBKbJRQzDzOVlhL_w",
+    #;     "name": "Theo Stolker",
+    #;     "picture": "https://lh3.googleusercontent.com/a/ACg8ocJ5BhFjV7O6dD0dnWqw6O7v8jiEr1LFSknGbWCAbEuV5FE8ZIs=s96-c",
+    #;     "given_name": "Theo",
+    #;     "family_name": "Stolker",
+    #;     "iat": 1797605572,
+    #;     "exp": 1797609172
+    #; }
+
+    set userId = claims."sub"
+
     if ..UserIdIndexExists(userId)
     {
         set userToken = ..UserIdIndexOpen(userId)
@@ -39,6 +73,11 @@ ClassMethod CreateOrUpdateUserFromToken(userId As %String, token As %DynamicObje
         set userToken = ..%New()
         set userToken.UserId = userId
     }
+
+    set userToken.email = claims."email"
+    set userToken.name = claims."name"
+    set userToken.given = claims."given_name"
+    set userToken.family = claims."family_name"
 
     return ..UpdateUserFromToken(userToken, token)
 }
@@ -56,6 +95,17 @@ ClassMethod UpdateUserFromToken(userToken As Fitbit.DB.UserTokens, token As %Dyn
     set userToken.Scopes = token.scope
 
     return userToken.%Save()
+}
+
+/// Get Token for User
+ClassMethod GetTokenForUser(userId As %String) As Fitbit.DB.UserTokens
+{
+    if ..UserIdIndexExists(userId)
+    {
+        return ..UserIdIndexOpen(userId)
+    }
+
+    return ""
 }
 
 /// Get AccessToken for User
@@ -188,6 +238,18 @@ Storage Default
 </Value>
 <Value name="8">
 <Value>LastSynchronized</Value>
+</Value>
+<Value name="9">
+<Value>email</Value>
+</Value>
+<Value name="10">
+<Value>name</Value>
+</Value>
+<Value name="11">
+<Value>given</Value>
+</Value>
+<Value name="12">
+<Value>family</Value>
 </Value>
 </Data>
 <DataLocation>^Fitbit.DB.UserTokensD</DataLocation>

@@ -3,7 +3,7 @@ Class Fitbit.Api.Client.requests.getProfile Extends Fitbit.Api.Client.requests.G
 
 Parameter METHOD = "get";
 
-Parameter URL = "/1/user/-/profile.json";
+Parameter URL = "/profile";
 
 Property %Consume As %String(MAXLEN = "");
 
