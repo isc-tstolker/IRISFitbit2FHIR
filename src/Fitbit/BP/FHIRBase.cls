@@ -4,7 +4,9 @@ Include HS.FHIRServer
 Class Fitbit.BP.FHIRBase Extends (Ens.BusinessProcess, Fitbit.Util.FHIRClientHelper)
 {
 
-Parameter PatientIdentifierSystem = "https://health.googleapis.com/identifiers/user-id";
+Parameter FitbitIdentifierSystem = "https://www.fitbit.com/identifiers/user-id";
+
+Parameter HealthIdentifierSystem = "https://health.googleapis.com/identifiers/user-id";
 
 Parameter DeviceIdentifierSystem = "https://health.googleapis.com/identifiers/DeviceId";
 
@@ -20,6 +22,18 @@ Parameter SessionApplication As STRING = "/fitbitfhir";
 
 /// Where to send the FHIR requests
 Property FHIRInterop As Ens.DataType.ConfigName [ InitialExpression = "FHIRInterop" ];
+
+/// Execute a FHIR Search and return the Bundle
+Method GetFHIRResource(resourceType As %String, id As %String) As %DynamicObject
+{
+	#dim request as HS.FHIRServer.Interop.Request = ##class(HS.FHIRServer.Interop.Request).%New()
+    set request.Request.SessionApplication = ..#SessionApplication
+    set request.Request.RequestMethod = "GET" 
+    set request.Request.RequestPath = resourceType _ "/" _ id
+    set request.Request.ResponseFormatCode = $$$FHIRContentCodeJSON
+    
+    return ..SendFHIRRequest(request)
+}
 
 /// Get single FHIR resource
 Method GetSingleFHIRResource(resourceType As %String, query As %String, ByRef vars As %String) As %DynamicObject
@@ -87,9 +101,9 @@ Method SendFHIRRequest(pRequest As HS.FHIRServer.Interop.Request) As %DynamicObj
 }
 
 /// Save Device
-Method SaveDevice(userId As %String, timezone As %String, fitbitDevice As Fitbit.Api.Client.model.Device)
+Method SaveDevice(patientId As %String, timezone As %String, fitbitDevice As Fitbit.Api.Client.model.Device)
 {
-    set id = userId _ "." _ fitbitDevice.DeviceId
+    set id = patientId _ "." _ fitbitDevice.DeviceId
 
 	set device = {
 		"resourceType": "Device",
@@ -132,7 +146,7 @@ Method SaveDevice(userId As %String, timezone As %String, fitbitDevice As Fitbit
             }
         ],
         "patient": {
-            "reference": ("Patient/" _ userId)
+            "reference": ("Patient/" _ patientId)
         },
         "note": [
             {
@@ -146,9 +160,9 @@ Method SaveDevice(userId As %String, timezone As %String, fitbitDevice As Fitbit
 }
 
 /// Store the Height kept in the users profile as a Height Observation and todays date
-Method CreateOrUpdateHeightObservation(userId As %String, timezone As %String, height As %Numeric)
+Method CreateOrUpdateHeightObservation(patientId As %String, timezone As %String, height As %Numeric)
 {
-    set id = userId _ ".height"
+    set id = patientId _ ".height"
 	set observation = {
 		"resourceType": "Observation",
 		"id": (id),
@@ -179,12 +193,12 @@ Method CreateOrUpdateHeightObservation(userId As %String, timezone As %String, h
             ]
         },
         "subject": {
-            "reference": ("Patient/" _ userId)
+            "reference": ("Patient/" _ patientId)
         },
         "effectiveDateTime": (..FormatDateTime($ZDATETIME((+$HOROLOG) _ ",0",3, 5), timezone)),
         "performer": [
             {
-                "reference": ("Patient/" _ userId)
+                "reference": ("Patient/" _ patientId)
             }
         ],
         "valueQuantity": {
@@ -199,7 +213,7 @@ Method CreateOrUpdateHeightObservation(userId As %String, timezone As %String, h
 }
 
 /// Save Activity Time-Based Measure Observations for the specified day
-Method SaveActivityObservations(userId As %String, timezone As %String, date As %String, activities As Fitbit.Api.Client.model.Activities)
+Method SaveActivityObservations(patientId As %String, timezone As %String, date As %String, activities As Fitbit.Api.Client.model.Activities)
 {
     set today = $ZDATE($HOROLOG, 3)
     set start = ..FormatDateTime(date _ "T00:00:00", timezone)
@@ -215,17 +229,17 @@ Method SaveActivityObservations(userId As %String, timezone As %String, date As 
         set status = "final"
     }
 
-    do SaveActivityObservation(userId, "steps", start, end, activities.Summary.Steps, status)
-    do SaveActivityObservation(userId, "calories", start, end, activities.Summary.CaloriesOut, status)
+    do SaveActivityObservation(patientId, "steps", start, end, activities.Summary.Steps, status)
+    do SaveActivityObservation(patientId, "calories", start, end, activities.Summary.CaloriesOut, status)
 
     if activities.Summary.RestingHeartRate '= ""
     {
-        do SaveActivityObservation(userId, "heartrateresting", start, end, activities.Summary.RestingHeartRate, status)
+        do SaveActivityObservation(patientId, "heartrateresting", start, end, activities.Summary.RestingHeartRate, status)
     }
 }
 
 /// Save range of observations
-Method SaveActivityObservationRange(userId As %String, timezone As %String, valueList As Fitbit.Api.Client.model.ActivityResourceValueList, activity As %String)
+Method SaveActivityObservationRange(patientId As %String, timezone As %String, valueList As Fitbit.Api.Client.model.ActivityResourceValueList, activity As %String)
 {
     for index = 1:1:valueList.Values.Count()
     {
@@ -234,14 +248,14 @@ Method SaveActivityObservationRange(userId As %String, timezone As %String, valu
         set start = ..FormatDateTime(value.DateTime _ "T00:00:00", timezone)
         set end = ..FormatDateTime(value.DateTime _ "T23:59:59", timezone)
 
-        do SaveActivityObservation(userId, activity, start, end, +value.Value, "final")
+        do SaveActivityObservation(patientId, activity, start, end, +value.Value, "final")
     }
 }
 
 /// Helper to save Activity Observation
-Method SaveActivityObservation(userId As %String, activity As %String, start As %String, end As %String, value As %Numeric, status As %String)
+Method SaveActivityObservation(patientId As %String, activity As %String, start As %String, end As %String, value As %Numeric, status As %String)
 {
-    set id = userId _ "." _ activity _ "." _ $EXTRACT(start, 1, 10)
+    set id = patientId _ "." _ activity _ "." _ $EXTRACT(start, 1, 10)
     set codeDisplayUnit = $PARAMETER(, $ZCONVERT(activity, "w"))
 	set observation = {
 		"resourceType": "Observation",
@@ -270,14 +284,14 @@ Method SaveActivityObservation(userId As %String, activity As %String, start As 
             ]
         },
         "subject": {
-            "reference": ("Patient/" _ userId)
+            "reference": ("Patient/" _ patientId)
         },
         "effectivePeriod": {
             "start": (start),
             "end": (end)
         },
         "performer": [ {
-                "reference": ("Patient/" _ userId)
+                "reference": ("Patient/" _ patientId)
             }
         ],
         "valueQuantity": {
@@ -292,18 +306,18 @@ Method SaveActivityObservation(userId As %String, activity As %String, start As 
 }
 
 /// Save Observations for Weight
-Method SaveWeightObservations(userId As %String, timezone As %String, weightList As Fitbit.Api.Client.model.WeightList)
+Method SaveWeightObservations(patientId As %String, timezone As %String, weightList As Fitbit.Api.Client.model.WeightList)
 {
     for index = 1:1:weightList.Weights.Count()
     {
-        do ..SaveWeightObservation(userId, timezone, weightList.Weights.GetAt(index))
+        do ..SaveWeightObservation(patientId, timezone, weightList.Weights.GetAt(index))
     }
 }
 
 /// Save single Weight Observation
-Method SaveWeightObservation(userId As %String, timezone As %String, weight As Fitbit.Api.Client.model.Weight)
+Method SaveWeightObservation(patientId As %String, timezone As %String, weight As Fitbit.Api.Client.model.Weight)
 {
-    set id = userId _ "." _ weight.LogId
+    set id = patientId _ "." _ weight.LogId
 
 	set observation = {
 		"resourceType": "Observation",
@@ -335,12 +349,12 @@ Method SaveWeightObservation(userId As %String, timezone As %String, weight As F
             ]
         },
         "subject": {
-            "reference": ("Patient/" _ userId)
+            "reference": ("Patient/" _ patientId)
         },
         "effectiveDateTime": (..FormatDateTime(weight.Date _ "T" _ weight.Time, timezone)),
         "performer": [
             {
-                "reference": ("Patient/" _ userId)
+                "reference": ("Patient/" _ patientId)
             }
         ],
         "device": {
@@ -406,6 +420,65 @@ Method SaveWeightObservation(userId As %String, timezone As %String, weight As F
     }
 
     do ..UpdateFHIRResource(observation, "Observation/" _ id)
+}
+
+/// Save a single weight Observation from a Google Health API dataPoint
+/// Returns the measurement date
+Method SaveWeightDataPoint(patientId As %String, dataPoint As %DynamicObject) As %String
+{
+	set weight = dataPoint.weight
+	set effectiveDateTime = weight.sampleTime.physicalTime
+	set id = patientId _ "." _ $PIECE(dataPoint.name, "/", *)
+
+	set observation = {
+		"resourceType": "Observation",
+		"id": (id),
+		"identifier": [
+			{
+				"system": (..#ObservationIdentifierSystem),
+				"value": (id)
+			}
+		],
+		"status": "final",
+		"category": [
+			{
+				"coding": [
+					{
+						"system": "http://terminology.hl7.org/CodeSystem/observation-category",
+						"code": "vital-signs"
+					}
+				]
+			}
+		],
+		"code": {
+			"coding": [
+				{
+                    "system": "http://loinc.org",
+                    "code": "3141-9",
+                    "display": "Body weight Measured"
+				}
+			]
+		},
+		"subject": {
+			"reference": ("Patient/" _ patientId)
+		},
+		"effectiveDateTime": (effectiveDateTime),
+		"performer": [
+			{
+				"reference": ("Patient/" _ patientId)
+			}
+		],
+        "valueQuantity": {
+            "value": (weight.weightGrams / 1000.0),
+            "unit": "kg",
+            "system": "http://unitsofmeasure.org",
+            "code": "kg"
+        }
+	}
+
+	do ..UpdateFHIRResource(observation, "Observation/" _ id)
+
+    return $EXTRACT(effectiveDateTime, 1, 10)
 }
 
 /// Use Python to determine the proper timezone offset

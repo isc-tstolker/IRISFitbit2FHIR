@@ -119,8 +119,7 @@ ClassMethod GetAccessTokenForUser(userId As %String) As %String
         set now = ##class(%OAuth2.Utils).TimeInSeconds($ZTIMESTAMP, -10)
         set expiry = $ZDATETIME($ZDATETIMEH(userToken.UTCExpiryDateTime, 3, 5), -2)
         #; W "now: ",now,"; expiry: ",expiry,!
-
-        $$$TRACE("now: "_now_" expiry: "_expiry)
+        #; $$$TRACE("now: "_now_" expiry: "_expiry)
 
         if now >= expiry
         {
@@ -143,7 +142,7 @@ ClassMethod GetAccessTokenForUser(userId As %String) As %String
             }
         }
 
-        $$$TRACE("Returning AccessToken for user " _ userId _ ": " _ userToken.AccessToken)
+        #; $$$TRACE("Returning AccessToken for user " _ userId _ ": " _ userToken.AccessToken)
         return userToken.AccessToken
     }
 

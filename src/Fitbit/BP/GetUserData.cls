@@ -28,12 +28,19 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 				return $$$ERROR($$$GeneralError, "User " _ pRequest.UserId _ " has not been authorized yet")
 			}
 
-			set profile = ..GetProfile(pRequest.UserId) // Get User profile
+			set profile = ..GetProfile() // Get User profile
 			set profile.Timezone = "Europe/Amsterdam"
 			set profile.MemberSince = $ZDATE($ZDATEH(profile.membershipStartDate.year _ "-" _ profile.membershipStartDate.month _ "-" _ profile.membershipStartDate.day, 3), 3)
-
 			#; $$$ThrowOnError(##class(Fitbit.DB.UserTokens).UpdateTimezone(pRequest.UserId, profile.Timezone))
-			do ..CreateOrUpdatePatient(accessToken)
+
+			set identity = ..GetIdentity()
+
+			/// {
+			///   "name": "users/me/identity",
+			///   "legacyUserId": "4D8CR2",
+			///   "healthUserId": "7956251254760918743"
+			/// }
+			set patientId = ..CreateOrUpdatePatient(accessToken, identity)
 			#; do ..CreateOrUpdateHeightObservation(pRequest.UserId, profile.Timezone, profile.Height)
 		}
 		else // Assume defaults
@@ -56,14 +63,14 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 
 		set newstartDate = $ZDATETIME($HOROLOG, 3, 5)
 
-		if scopes [ "activity"
-		{
-			do ..SyncActivity(pRequest.UserId, profile.Timezone, startdate)
-		}
+		#; if scopes [ "activity"
+		#; {
+		#; 	do ..SyncActivity(pRequest.UserId, profile.Timezone, startdate)
+		#; }
 
 		if scopes [ "health"
 		{
-			do ..SyncWeight(pRequest.UserId, profile.Timezone, startdate)
+			do ..SyncWeight(patientId, profile.Timezone, "2025-02-10")
 		}
 
 		do ##class(Fitbit.DB.UserTokens).UpdateLastSynchronized(pRequest.UserId, newstartDate)
@@ -79,59 +86,76 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 }
 
 /// Save the Fitbit profile as FHIR Patient
-Method CreateOrUpdatePatient(profile As Fitbit.DB.UserTokens)
+Method CreateOrUpdatePatient(profile As Fitbit.DB.UserTokens, identity As %DynamicObject) as %String
 {
-	set patient = {
-		"resourceType": "Patient",
-		"id": (profile.UserId),
-		"identifier": [
-			{
-				"system": (..#PatientIdentifierSystem),
-				"value": (profile.UserId)
-			}
-		],
-		"active": true,
-		"name": [
-			{
-				"use": "official",
-				"text": (profile.name),
-				"family": (profile.family),
-				"given": [ (profile.given) ]
-			}
-		]
-		#; "birthDate": (profile.DateOfBirth),
-		#; "address": [
-		#; 	{
-		#; 		"country": (profile.Country)
-		#; 	}
-		#; ],
-		#; "communication": [
-		#; 	{
-		#; 		"language": {
-		#; 			"coding": [
-		#; 				{
-		#; 					"system": "urn:ietf:bcp:47",
-		#; 					"code": ($Replace(profile.LanguageLocale, "_", "-"))
-		#; 				}
-		#; 			]
-		#; 		}
-		#; 	}
-		#; ]
+	// First get FHIR Patient with the specified ID
+	set patient = ""
+
+	if (identity.legacyUserId '= "")
+	{
+		set patientId = identity.legacyUserId
+		set patient = ..GetFHIRResource("Patient", identity.legacyUserId)
+	}
+	else
+	{
+		set patientId = profile.UserId
 	}
 
-	#; do patient.%Set("active", profile.IsUserVisible, "boolean")
+	if (patient = "") || (patient.resourceType '= "Patient") // Not found
+	{
+		set patient = {
+			"resourceType": "Patient",
+			"id": (patientId),
+			"identifier": [
+			],
+			"active": true,
+			"name": [
+				{
+					"use": "official",
+					"text": (profile.name),
+					"family": (profile.family),
+					"given": [ (profile.given) ]
+				}
+			]
+		}
+	}
 
-	if (..SendFHIRResource("PUT", patient, "Patient/" _ profile.UserId) = "")
+	do ..SetIdentifier(patient, ..#FitbitIdentifierSystem, identity.legacyUserId)
+	do ..SetIdentifier(patient, ..#HealthIdentifierSystem, identity.healthUserId)
+
+	if (..SendFHIRResource("PUT", patient, "Patient/" _ patientId) = "")
 	{
 		$$$ThrowOnError($$$ERROR($$$GeneralError, "Failed to save Fitbit User '" _ profile.UserId _ "' as Patient in the FHIR Store"))
 	}
+
+	return patientId
+}
+
+/// Set the given identifier to the specified value
+ClassMethod SetIdentifier(resource As %DynamicObject, system As %String, value as %String)
+{
+	for index = 1:1:resource.identifier.%Size()
+	{
+		set identifier = resource.identifier.%Get(index - 1)
+
+		if identifier.system = system
+		{
+			set identifier.value = value
+			return
+		}
+	}
+
+	// Not found, add!
+	do resource.identifier.%Push({
+		"system": (system),
+		"value": (value)
+	})
 }
 
 /// Get the users profile
-Method GetProfile(userId As %String) As %DynamicObject
+Method GetProfile() As %DynamicObject
 {
 	set request = ##class(Fitbit.Api.Client.requests.getProfile).%New()
-	set request.UserId = userId
 
 	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
 
@@ -140,9 +164,21 @@ Method GetProfile(userId As %String) As %DynamicObject
 	return {}.%FromJSON(response.body)
 }
 
+/// Get the users identity, this returns the original Fitbit User Id
+Method GetIdentity() As %DynamicObject
+{
+	set request = ##class(Fitbit.Api.Client.requests.getIdentity).%New()
+
+	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+
+	#dim response as Fitbit.Api.Client.responses.getIdentity
+
+	return {}.%FromJSON(response.body)
+}
+
 /// Sync historic Activity Observations
 /// This can best be done by retrieving Get Activity Time Series by Date Range for steps and calories
-Method SyncActivity(userId As %String, timezone As %String, startdate As %String)
+Method SyncActivity(googleId As %String, timezone As %String, startdate As %String)
 {
 	set max = 1094 // maximum number of days is 1095
 	set startday = $ZDATEH(startdate, 3)
@@ -151,7 +187,7 @@ Method SyncActivity(userId As %String, timezone As %String, startdate As %String
 	for day = startday:(max + 1):yesterday
 	{
 		set request = ##class(Fitbit.Api.Client.requests.getActivitiesResourceByDateRange).%New()
-		set request.UserId = userId
+		set request.UserId = googleId
 		set request.pathbasedate = $ZDATE(day, 3)
 
 		if (day + max) > yesterday
@@ -181,41 +217,50 @@ Method SyncActivityRange(request As Fitbit.Api.Client.requests.getActivitiesReso
 	do ..SaveActivityObservationRange(request.UserId, timezone, response.ValueList, activity)
 }
 
-/// Sync Weight Observations
-Method SyncWeight(userId As %String, timezone As %String, startdate As %String)
+/// Sync Weight Observations using Google Health API
+Method SyncWeight(patientId As %String, timezone As %String, startdate As %String)
 {
 	set startday = $ZDATEH(startdate, 3)
-	set today = +$HOROLOG
+	set pageToken = ""
 
-	for day = startday:32:today
+	for
 	{
-		set request = ##class(Fitbit.Api.Client.requests.getWeightByDateRange).%New()
-		set request.UserId = userId
-		// maximum number of days is 31
-		set request.pathbasedate = $ZDATE(day, 3)
-
-		if (day + 31) > today
-		{
-			set request.pathenddate = $ZDATE(today, 3)
-		}
-		else
-		{
-			set request.pathenddate = $ZDATE(day + 31, 3)
-		}
+		set request = ##class(Fitbit.Api.Client.requests.getWeightDataPoints).%New()
+		set request.pageToken = pageToken
 
 		$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
 
-		#dim response as Fitbit.Api.Client.responses.getWeightByDateRange
+		#dim response as Fitbit.Api.Client.responses.getWeightDataPoints
 
-		do ..SaveWeightObservations(userId, timezone, response.WeightList)
+		set json = ##class(%DynamicAbstractObject).%FromJSON(response.body)
+		set pageToken = json.nextPageToken
+
+		if $ISOBJECT(json.dataPoints)
+		{
+			for index = 1:1:json.dataPoints.%Size()
+			{
+				set effectiveDate = ..SaveWeightDataPoint(patientId, json.dataPoints.%Get(index - 1))
+
+				if $ZDATEH(effectiveDate, 3) < startday
+				{
+					// we have processed all data
+					return
+				}
+			}
+		}
+
+		if pageToken = ""
+		{
+			return
+		}
 	}
 }
 
 /// Get active devices and Save to FHIR
-Method GetAndSaveDevices(userId As %String, timezone As %String)
+Method GetAndSaveDevices(googleId As %String, timezone As %String)
 {
 	set request = ##class(Fitbit.Api.Client.requests.getDevices).%New()
-	set request.UserId = userId
+	set request.UserId = googleId
 
 	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
 	#dim response As Fitbit.Api.Client.responses.getDevices
@@ -225,7 +270,7 @@ Method GetAndSaveDevices(userId As %String, timezone As %String)
 		#dim device as Fitbit.Api.Client.model.Device = response.Devices.GetAt(index)
 
 		/// Save Device
-		do ..SaveDevice(userId, timezone, device)
+		do ..SaveDevice(googleId, timezone, device)
 	}
 }
 
@@ -235,9 +280,6 @@ Storage Default
 <Subscript>"GetUserData"</Subscript>
 <Value name="1">
 <Value>FitbitWebAPI</Value>
-</Value>
-<Value name="2">
-<Value>FHIRInterop</Value>
 </Value>
 </Data>
 <DefaultData>GetUserDataDefaultData</DefaultData>
