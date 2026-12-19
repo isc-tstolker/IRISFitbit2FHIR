@@ -70,7 +70,8 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 
 		if scopes [ "health"
 		{
-			do ..SyncWeight(patientId, profile.Timezone, "2025-02-10")
+			// TBD: Add dynamic start date
+			do ..SyncWeight(patientId, profile.Timezone, "2026-12-18")
 		}
 
 		do ##class(Fitbit.DB.UserTokens).UpdateLastSynchronized(pRequest.UserId, newstartDate)
@@ -239,13 +240,15 @@ Method SyncWeight(patientId As %String, timezone As %String, startdate As %Strin
 		{
 			for index = 1:1:json.dataPoints.%Size()
 			{
-				set effectiveDate = ..SaveWeightDataPoint(patientId, json.dataPoints.%Get(index - 1))
+				set dataPoint = json.dataPoints.%Get(index - 1)
 
-				if $ZDATEH(effectiveDate, 3) < startday
+				if $ZDATEH(dataPoint.weight.sampleTime.physicalTime, 3) < startday
 				{
 					// we have processed all data
 					return
 				}
+
+				do ..SaveWeightDataPoint(patientId, dataPoint, startday)
 			}
 		}
 

@@ -424,10 +424,9 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
 
 /// Save a single weight Observation from a Google Health API dataPoint
 /// Returns the measurement date
-Method SaveWeightDataPoint(patientId As %String, dataPoint As %DynamicObject) As %String
+Method SaveWeightDataPoint(patientId As %String, dataPoint As %DynamicObject)
 {
 	set weight = dataPoint.weight
-	set effectiveDateTime = weight.sampleTime.physicalTime
 	set id = patientId _ "." _ $PIECE(dataPoint.name, "/", *)
 
 	set observation = {
@@ -462,7 +461,7 @@ Method SaveWeightDataPoint(patientId As %String, dataPoint As %DynamicObject) As
 		"subject": {
 			"reference": ("Patient/" _ patientId)
 		},
-		"effectiveDateTime": (effectiveDateTime),
+		"effectiveDateTime": (weight.sampleTime.physicalTime),
 		"performer": [
 			{
 				"reference": ("Patient/" _ patientId)
@@ -477,8 +476,6 @@ Method SaveWeightDataPoint(patientId As %String, dataPoint As %DynamicObject) As
 	}
 
 	do ..UpdateFHIRResource(observation, "Observation/" _ id)
-
-    return $EXTRACT(effectiveDateTime, 1, 10)
 }
 
 /// Use Python to determine the proper timezone offset
