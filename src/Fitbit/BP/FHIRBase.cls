@@ -159,59 +159,6 @@ Method SaveDevice(patientId As %String, timezone As %String, fitbitDevice As Fit
     do ..UpdateFHIRResource(device, "Device/" _ id)
 }
 
-/// Store the Height kept in the users profile as a Height Observation and todays date
-Method CreateOrUpdateHeightObservation(patientId As %String, timezone As %String, height As %Numeric)
-{
-    set id = patientId _ ".height"
-	set observation = {
-		"resourceType": "Observation",
-		"id": (id),
-		"identifier": [
-			{
-				"system": (..#ObservationIdentifierSystem),
-				"value": (id)
-			}
-		],
-		"status": "final",
-		"category": [
-            {
-                "coding": [
-                    {
-                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-                        "code": "vital-signs"
-                    }
-                ]
-            }
-		],
-		"code": {
-            "coding": [
-                {
-                    "system": "http://loinc.org",
-                    "code": "3137-7",
-                    "display": "Body height Measured"
-                }
-            ]
-        },
-        "subject": {
-            "reference": ("Patient/" _ patientId)
-        },
-        "effectiveDateTime": (..FormatDateTime($ZDATETIME((+$HOROLOG) _ ",0",3, 5), timezone)),
-        "performer": [
-            {
-                "reference": ("Patient/" _ patientId)
-            }
-        ],
-        "valueQuantity": {
-            "value": (height),
-            "unit": "cm",
-            "system" : "http://unitsofmeasure.org",
-            "code" : "cm"
-        }
-	}
-
-    do ..UpdateFHIRResource(observation, "Observation/" _ id)
-}
-
 /// Save Activity Time-Based Measure Observations for the specified day
 Method SaveActivityObservations(patientId As %String, timezone As %String, date As %String, activities As Fitbit.Api.Client.model.Activities)
 {
@@ -299,6 +246,60 @@ Method SaveActivityObservation(patientId As %String, activity As %String, start 
             "unit": ($PIECE(codeDisplayUnit, "|", 3)),
             "system" : "http://unitsofmeasure.org",
             "code" : ($PIECE(codeDisplayUnit, "|", 3))
+        }
+	}
+
+    do ..UpdateFHIRResource(observation, "Observation/" _ id)
+}
+
+/// Store the Height kept in the users profile as a Height Observation and todays date
+Method CreateOrUpdateHeightObservation(patientId As %String, heightDataPoint As %DynamicObject)
+{
+    set id = patientId _ ".height"
+
+	set observation = {
+		"resourceType": "Observation",
+		"id": (id),
+		"identifier": [
+			{
+				"system": (..#ObservationIdentifierSystem),
+				"value": (id)
+			}
+		],
+		"status": "final",
+		"category": [
+            {
+                "coding": [
+                    {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "vital-signs"
+                    }
+                ]
+            }
+		],
+		"code": {
+            "coding": [
+                {
+                    "system": "http://loinc.org",
+                    "code": "3137-7",
+                    "display": "Body height Measured"
+                }
+            ]
+        },
+        "subject": {
+            "reference": ("Patient/" _ patientId)
+        },
+        "effectiveDateTime": (heightDataPoint.height.sampleTime.physicalTime),
+        "performer": [
+            {
+                "reference": ("Patient/" _ patientId)
+            }
+        ],
+        "valueQuantity": {
+            "value": (heightDataPoint.height.heightMillimeters / 1000.0),
+            "unit": "cm",
+            "system" : "http://unitsofmeasure.org",
+            "code" : "cm"
         }
 	}
 

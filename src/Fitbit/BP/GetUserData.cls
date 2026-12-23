@@ -41,7 +41,6 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			///   "healthUserId": "7956251254760918743"
 			/// }
 			set patientId = ..CreateOrUpdatePatient(accessToken, identity)
-			#; do ..CreateOrUpdateHeightObservation(pRequest.UserId, profile.Timezone, profile.Height)
 		}
 		else // Assume defaults
 		{
@@ -61,6 +60,8 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			set startDate = profile.MemberSince
 		}
 
+		// TBD: Add dynamic start date. Need reloading from 2025-02-08
+		set startDate = "2025-02-08"
 		set newstartDate = $ZDATETIME($HOROLOG, 3, 5)
 
 		#; if scopes [ "activity"
@@ -70,9 +71,6 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 
 		if scopes [ "health"
 		{
-			// TBD: Add dynamic start date. Need reloading from 2025-02-08
-			set startDate = "2025-02-08"
-
 			// Get length and pass to sync weight for BMI calculations
 			set heightDataPoint = ..GetLastGoogleHealthDataPoint("height")
 			set height = ""
@@ -80,6 +78,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			if $ISOBJECT(heightDataPoint)
 			{
 				set height = heightDataPoint.height.heightMillimeters / 1000.0
+				do ..CreateOrUpdateHeightObservation(pRequest.UserId, heightDataPoint)
 			}
 
 			do ..SyncWeight(patientId, profile.Timezone, height, startDate)
