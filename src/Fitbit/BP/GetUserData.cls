@@ -17,7 +17,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 
 	try
 	{
-		set scopes = ##class(Fitbit.DB.UserTokens).GetScopesForUser(pRequest.UserId, .startdate)
+		set scopes = ##class(Fitbit.DB.UserTokens).GetScopesForUser(pRequest.UserId, .startDate)
 
 		if scopes [ "profile"
 		{
@@ -56,22 +56,33 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 		#; 	do ..GetAndSaveDevices(pRequest.UserId, profile.Timezone)
 		#; }
 
-		if (startdate = "") || (startdate = $CHAR(0))
+		if (startDate = "") || (startDate = $CHAR(0))
 		{
-			set startdate = profile.MemberSince
+			set startDate = profile.MemberSince
 		}
 
 		set newstartDate = $ZDATETIME($HOROLOG, 3, 5)
 
 		#; if scopes [ "activity"
 		#; {
-		#; 	do ..SyncActivity(pRequest.UserId, profile.Timezone, startdate)
+		#; 	do ..SyncActivity(pRequest.UserId, profile.Timezone, startDate)
 		#; }
 
 		if scopes [ "health"
 		{
-			// TBD: Add dynamic start date
-			do ..SyncWeight(patientId, profile.Timezone, "2026-12-18")
+			// TBD: Add dynamic start date. Need reloading from 2025-02-08
+			set startDate = "2025-02-08"
+
+			// Get length and pass to sync weight for BMI calculations
+			set heightDataPoint = ..GetLastGoogleHealthDataPoint("height")
+			set height = ""
+			
+			if $ISOBJECT(heightDataPoint)
+			{
+				set height = heightDataPoint.height.heightMillimeters / 1000.0
+			}
+
+			do ..SyncWeight(patientId, profile.Timezone, height, startDate)
 		}
 
 		do ##class(Fitbit.DB.UserTokens).UpdateLastSynchronized(pRequest.UserId, newstartDate)
@@ -179,10 +190,10 @@ Method GetIdentity() As %DynamicObject
 
 /// Sync historic Activity Observations
 /// This can best be done by retrieving Get Activity Time Series by Date Range for steps and calories
-Method SyncActivity(googleId As %String, timezone As %String, startdate As %String)
+Method SyncActivity(googleId As %String, timezone As %String, startDate As %String)
 {
 	set max = 1094 // maximum number of days is 1095
-	set startday = $ZDATEH(startdate, 3)
+	set startday = $ZDATEH(startDate, 3)
 	set yesterday = -1 + $HOROLOG
 
 	for day = startday:(max + 1):yesterday
@@ -219,28 +230,20 @@ Method SyncActivityRange(request As Fitbit.Api.Client.requests.getActivitiesReso
 }
 
 /// Sync Weight Observations using Google Health API
-Method SyncWeight(patientId As %String, timezone As %String, startdate As %String)
+Method SyncWeight(patientId As %String, timezone As %String, height as %Numeric, startDate As %String)
 {
-	set startday = $ZDATEH(startdate, 3)
+	set startday = $ZDATEH(startDate, 3)
 	set pageToken = ""
 
 	for
 	{
-		set request = ##class(Fitbit.Api.Client.requests.getWeightDataPoints).%New()
-		set request.pageToken = pageToken
+		set dataPoints = ..GetGoogleHealthDataPoints("weight", .pageToken)
 
-		$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
-
-		#dim response as Fitbit.Api.Client.responses.getWeightDataPoints
-
-		set json = ##class(%DynamicAbstractObject).%FromJSON(response.body)
-		set pageToken = json.nextPageToken
-
-		if $ISOBJECT(json.dataPoints)
+		if $ISOBJECT(dataPoints)
 		{
-			for index = 1:1:json.dataPoints.%Size()
+			for index = 1:1:dataPoints.%Size()
 			{
-				set dataPoint = json.dataPoints.%Get(index - 1)
+				set dataPoint = dataPoints.%Get(index - 1)
 
 				if $ZDATEH(dataPoint.weight.sampleTime.physicalTime, 3) < startday
 				{
@@ -248,7 +251,10 @@ Method SyncWeight(patientId As %String, timezone As %String, startdate As %Strin
 					return
 				}
 
-				do ..SaveWeightDataPoint(patientId, dataPoint, startday)
+				// Get matching Fat percentage
+				set fatDataPoint = ..GetGoogleHealthDataPointById("body-fat", $PIECE(dataPoint.name, "/", *))
+
+				do ..SaveWeightObservation(patientId, dataPoint, height, fatDataPoint.bodyFat.percentage)
 			}
 		}
 
@@ -257,6 +263,63 @@ Method SyncWeight(patientId As %String, timezone As %String, startdate As %Strin
 			return
 		}
 	}
+}
+
+/// Calculate the BMI
+ClassMethod CalculateBMI(weight As %Numeric, height As %Numeric) As %Numeric
+{
+    if (height <= 0) || (weight <= 0)
+    {
+        return ""
+    }
+
+    return +$FNUMBER(weight / (height * height), "", 2)
+}
+
+/// Get a page with dataPoints
+/// See https://developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints#DataPoint.FIELDS.name for possible values
+Method GetGoogleHealthDataPoints(dataType As %String, ByRef pageToken as %String) As %DynamicObject
+{
+	set request = ##class(Fitbit.Api.Client.requests.getDataPoints).%New()
+	set request.pathDataType = dataType
+	set request.pageToken = pageToken
+
+	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+
+	#dim response as Fitbit.Api.Client.responses.getDataPoints
+
+	set json = ##class(%DynamicAbstractObject).%FromJSON(response.body)
+	set pageToken = json.nextPageToken
+
+	return json.dataPoints
+}
+
+/// Get last dataPoint
+Method GetLastGoogleHealthDataPoint(dataType As %String) As %DynamicObject
+{
+	set request = ##class(Fitbit.Api.Client.requests.getDataPoints).%New()
+	set request.pathDataType = dataType
+	set request.pageSize = 1
+
+	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+
+	#dim response as Fitbit.Api.Client.responses.getDataPoints
+
+	return ##class(%DynamicAbstractObject).%FromJSON(response.body).dataPoints.%Get(0)
+}
+
+/// Get last dataPoint
+Method GetGoogleHealthDataPointById(dataType As %String, id as %String) As %DynamicObject
+{
+	set request = ##class(Fitbit.Api.Client.requests.getDataPoints).%New()
+	set request.pathDataType = dataType
+	set request.pathId = id
+
+	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+
+	#dim response as Fitbit.Api.Client.responses.getDataPoints
+
+	return ##class(%DynamicAbstractObject).%FromJSON(response.body)
 }
 
 /// Get active devices and Save to FHIR

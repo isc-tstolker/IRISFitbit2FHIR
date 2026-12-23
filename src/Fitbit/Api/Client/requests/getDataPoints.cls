@@ -1,15 +1,24 @@
-Class Fitbit.Api.Client.requests.getWeightDataPoints Extends Fitbit.Api.Client.requests.GenericRequest [ ProcedureBlock ]
+Class Fitbit.Api.Client.requests.getDataPoints Extends Fitbit.Api.Client.requests.GenericRequest [ ProcedureBlock ]
 {
 
 Parameter METHOD = "get";
 
-Parameter URL = "/dataTypes/weight/dataPoints";
+Parameter URL = "/dataTypes/{dataType}/dataPoints";
 
 Property %Consume As %String(MAXLEN = "");
 
 Property %ContentType As %String(MAXLEN = "");
 
 Property %URL As %String(MAXLEN = "") [ InitialExpression = {..#URL} ];
+
+/// pathDataType like weight
+Property pathDataType As %String(MAXLEN = "");
+
+/// pathId to get one specific record
+Property pathId As %String(MAXLEN = "");
+
+/// pageSize
+Property pageSize As %Integer;
 
 /// pageToken
 Property pageToken As %String(MAXLEN = "");
@@ -19,6 +28,18 @@ Method LoadHttpRequestObject(ByRef httpRequest As %Net.HttpRequest) As %Status
 	Set sc = $$$OK
 	Set httpRequest.ContentType = ..%ContentType
 	Do httpRequest.SetHeader("accept", ..%Consume)
+
+	set ..%URL = $REPLACE(..#URL, "{dataType}", ..pathDataType)
+	
+	if (..pathId '= "")
+	{
+		set ..%URL = ..%URL _ "/" _ ..pathId
+	}
+
+	if (..pageSize '= "")
+	{
+		do httpRequest.SetParam("pageSize", ..pageSize)
+	}
 
 	if (..pageToken '= "")
 	{
@@ -30,8 +51,8 @@ Method LoadHttpRequestObject(ByRef httpRequest As %Net.HttpRequest) As %Status
 
 Storage Default
 {
-<Data name="getWeightDataPointsDefaultData">
-<Subscript>"getWeightDataPoints"</Subscript>
+<Data name="getDataPointsDefaultData">
+<Subscript>"getDataPoints"</Subscript>
 <Value name="1">
 <Value>%Consume</Value>
 </Value>
@@ -42,16 +63,19 @@ Storage Default
 <Value>%URL</Value>
 </Value>
 <Value name="4">
-<Value>startTime</Value>
+<Value>pathDataType</Value>
 </Value>
 <Value name="5">
-<Value>endTime</Value>
-</Value>
-<Value name="6">
 <Value>pageToken</Value>
 </Value>
+<Value name="6">
+<Value>pageSize</Value>
+</Value>
+<Value name="7">
+<Value>pathId</Value>
+</Value>
 </Data>
-<DefaultData>getWeightDataPointsDefaultData</DefaultData>
+<DefaultData>getDataPointsDefaultData</DefaultData>
 <Type>%Storage.Persistent</Type>
 }
 

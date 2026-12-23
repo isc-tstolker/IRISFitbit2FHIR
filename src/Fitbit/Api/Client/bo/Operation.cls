@@ -978,10 +978,10 @@ Method getWeightByDateRange(requestMessage As Fitbit.Api.Client.requests.getWeig
 
 /// Get weight data points from Google Health API
 /// get /v4/users/me/dataTypes/weight/dataPoints
-Method getWeightDataPoints(requestMessage As Fitbit.Api.Client.requests.getWeightDataPoints, Output responseMessage As Fitbit.Api.Client.responses.getWeightDataPoints) As %Status
+Method getDataPoints(requestMessage As Fitbit.Api.Client.requests.getDataPoints, Output responseMessage As Fitbit.Api.Client.responses.getDataPoints) As %Status
 {
-	set responseMessage = ##class(Fitbit.Api.Client.responses.getWeightDataPoints).%New()
-	return ..zzHandleRequest(requestMessage, "getWeightDataPoints", "get", responseMessage)
+	set responseMessage = ##class(Fitbit.Api.Client.responses.getDataPoints).%New()
+	return ..zzHandleRequest(requestMessage, "getDataPoints", "get", responseMessage)
 }
 
 /// Implement operationId : introspect
@@ -1437,8 +1437,8 @@ XData MessageMap
 	<MapItem MessageType="Fitbit.Api.Client.requests.getWeightByDateRange">
 		<Method>getWeightByDateRange</Method>
 	</MapItem>
-	<MapItem MessageType="Fitbit.Api.Client.requests.getWeightDataPoints">
-		<Method>getWeightDataPoints</Method>
+	<MapItem MessageType="Fitbit.Api.Client.requests.getDataPoints">
+		<Method>getDataPoints</Method>
 	</MapItem>
 	<MapItem MessageType="Fitbit.Api.Client.requests.introspect">
 		<Method>introspect</Method>

@@ -305,19 +305,12 @@ Method SaveActivityObservation(patientId As %String, activity As %String, start 
     do ..UpdateFHIRResource(observation, "Observation/" _ id)
 }
 
-/// Save Observations for Weight
-Method SaveWeightObservations(patientId As %String, timezone As %String, weightList As Fitbit.Api.Client.model.WeightList)
+/// Save a weight Observation from a Google Health API weightDataPoint
+Method SaveWeightObservation(patientId As %String, weightDataPoint As %DynamicObject, height as %Numeric, fatPercentage as %Numeric)
 {
-    for index = 1:1:weightList.Weights.Count()
-    {
-        do ..SaveWeightObservation(patientId, timezone, weightList.Weights.GetAt(index))
-    }
-}
-
-/// Save single Weight Observation
-Method SaveWeightObservation(patientId As %String, timezone As %String, weight As Fitbit.Api.Client.model.Weight)
-{
-    set id = patientId _ "." _ weight.LogId
+	set id = patientId _ "." _ $PIECE(weightDataPoint.name, "/", *)
+    set weight = weightDataPoint.weight.weightGrams / 1000.0
+    set bmi = ##class(Fitbit.BP.GetUserData).CalculateBMI(weight, height)
 
 	set observation = {
 		"resourceType": "Observation",
@@ -351,14 +344,14 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
         "subject": {
             "reference": ("Patient/" _ patientId)
         },
-        "effectiveDateTime": (..FormatDateTime(weight.Date _ "T" _ weight.Time, timezone)),
+		"effectiveDateTime": (weightDataPoint.weight.sampleTime.physicalTime),
         "performer": [
             {
                 "reference": ("Patient/" _ patientId)
             }
         ],
         "device": {
-            "display": (weight.Source)
+            "display": (weightDataPoint.dataSource.platform _ " " _ weightDataPoint.dataSource.device.displayName)
         },
         "component": [
             {
@@ -372,7 +365,7 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
                     ]
                 },
                 "valueQuantity": {
-                    "value": (weight.Weight),
+                    "value": (weight),
                     "unit": "kg",
                     "system" : "http://unitsofmeasure.org",
                     "code" : "kg"
@@ -389,7 +382,7 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
                     ]
                 },
                 "valueQuantity": {
-                    "value": (weight.BMI),
+                    "value": (bmi),
                     "unit": "kg/m2",
                     "system" : "http://unitsofmeasure.org",
                     "code" : "kg/m2"
@@ -398,7 +391,7 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
         ]
 	}
 
-    if weight.Fat '= ""
+    if fatPercentage '= ""
     {
         do observation.component.%Push({
                 "code": {
@@ -411,7 +404,7 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
                     ]
                 },
                 "valueQuantity": {
-                    "value": (weight.Fat),
+                    "value": (fatPercentage),
                     "unit": "%",
                     "system" : "http://unitsofmeasure.org",
                     "code" : "%"
@@ -420,62 +413,6 @@ Method SaveWeightObservation(patientId As %String, timezone As %String, weight A
     }
 
     do ..UpdateFHIRResource(observation, "Observation/" _ id)
-}
-
-/// Save a single weight Observation from a Google Health API dataPoint
-/// Returns the measurement date
-Method SaveWeightDataPoint(patientId As %String, dataPoint As %DynamicObject)
-{
-	set weight = dataPoint.weight
-	set id = patientId _ "." _ $PIECE(dataPoint.name, "/", *)
-
-	set observation = {
-		"resourceType": "Observation",
-		"id": (id),
-		"identifier": [
-			{
-				"system": (..#ObservationIdentifierSystem),
-				"value": (id)
-			}
-		],
-		"status": "final",
-		"category": [
-			{
-				"coding": [
-					{
-						"system": "http://terminology.hl7.org/CodeSystem/observation-category",
-						"code": "vital-signs"
-					}
-				]
-			}
-		],
-		"code": {
-			"coding": [
-				{
-                    "system": "http://loinc.org",
-                    "code": "3141-9",
-                    "display": "Body weight Measured"
-				}
-			]
-		},
-		"subject": {
-			"reference": ("Patient/" _ patientId)
-		},
-		"effectiveDateTime": (weight.sampleTime.physicalTime),
-		"performer": [
-			{
-				"reference": ("Patient/" _ patientId)
-			}
-		],
-        "valueQuantity": {
-            "value": (weight.weightGrams / 1000.0),
-            "unit": "kg",
-            "system": "http://unitsofmeasure.org",
-            "code": "kg"
-        }
-	}
-
-	do ..UpdateFHIRResource(observation, "Observation/" _ id)
 }
 
 /// Use Python to determine the proper timezone offset
