@@ -47,7 +47,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			}
 		}
 
-		if 0 && (scopes [ "settings")
+		if (scopes [ "settings")
 		{
 			set devices = ..GetDevices(pRequest.UserId)
 
@@ -64,19 +64,16 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 		{
 			set startDate = profile.MemberSince
 		}
-
-		// TBD: Add dynamic start date. Need reloading from 2025-02-08
-		set startDate = "2025-02-08"
 		set newstartDate = $ZDATETIME($HOROLOG, 3, 5)
 
-		if scopes [ "activity"
+		if (scopes [ "activity")
 		{
 			do ..SyncActivity(pRequest.UserId, patientId, startDate, "steps")
 			do ..SyncActivity(pRequest.UserId, patientId, startDate, "total-calories")
 			do ..SyncDailyRestingHeartRate(pRequest.UserId, patientId, startDate)
 		}
 
-		if 0 && (scopes [ "health")
+		if (scopes [ "health")
 		{
 			// Get length and pass to sync weight for BMI calculations
 			set heightDataPoint = ..GetLastGoogleHealthDataPoint(pRequest.UserId, "height")
