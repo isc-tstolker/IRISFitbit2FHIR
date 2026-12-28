@@ -50,10 +50,18 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			}
 		}
 
-		#; if scopes [ "settings"
-		#; {
-		#; 	do ..GetAndSaveDevices(pRequest.UserId, profile.Timezone)
-		#; }
+		if scopes [ "settings"
+		{
+			set devices = ..GetDevices(pRequest.UserId, profile.Timezone)
+
+			if $ISOBJECT(devices.pairedDevices)
+			{
+				for index = 1:1:devices.pairedDevices.%Size()
+				{
+					do ..SaveDevice(patientId, devices.pairedDevices.%Get(index - 1))
+				}
+			}
+		}
 
 		if (startDate = "") || (startDate = $CHAR(0))
 		{
@@ -69,7 +77,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 		#; 	do ..SyncActivity(pRequest.UserId, profile.Timezone, startDate)
 		#; }
 
-		if scopes [ "health"
+		if 0 && (scopes [ "health")
 		{
 			// Get length and pass to sync weight for BMI calculations
 			set heightDataPoint = ..GetLastGoogleHealthDataPoint("height")
@@ -81,7 +89,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 				do ..CreateOrUpdateHeightObservation(pRequest.UserId, heightDataPoint)
 			}
 
-			do ..SyncWeight(patientId, profile.Timezone, height, startDate)
+			do ..SyncWeight(patientId, height, startDate)
 		}
 
 		do ##class(Fitbit.DB.UserTokens).UpdateLastSynchronized(pRequest.UserId, newstartDate)
@@ -229,7 +237,7 @@ Method SyncActivityRange(request As Fitbit.Api.Client.requests.getActivitiesReso
 }
 
 /// Sync Weight Observations using Google Health API
-Method SyncWeight(patientId As %String, timezone As %String, height as %Numeric, startDate As %String)
+Method SyncWeight(patientId As %String, height as %Numeric, startDate As %String)
 {
 	set startday = $ZDATEH(startDate, 3)
 	set pageToken = ""
@@ -322,7 +330,7 @@ Method GetGoogleHealthDataPointById(dataType As %String, id as %String) As %Dyna
 }
 
 /// Get active devices and Save to FHIR
-Method GetAndSaveDevices(googleId As %String, timezone As %String)
+Method GetDevices(googleId As %String, timezone As %String) As %DynamicObject
 {
 	set request = ##class(Fitbit.Api.Client.requests.getDevices).%New()
 	set request.UserId = googleId
@@ -330,13 +338,7 @@ Method GetAndSaveDevices(googleId As %String, timezone As %String)
 	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
 	#dim response As Fitbit.Api.Client.responses.getDevices
 
-	for index = 1:1:response.Devices.Count()
-	{
-		#dim device as Fitbit.Api.Client.model.Device = response.Devices.GetAt(index)
-
-		/// Save Device
-		do ..SaveDevice(googleId, timezone, device)
-	}
+	return ##class(%DynamicAbstractObject).%FromJSON(response.body)
 }
 
 Storage Default

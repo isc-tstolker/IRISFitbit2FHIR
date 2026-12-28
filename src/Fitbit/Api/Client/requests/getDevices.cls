@@ -3,7 +3,7 @@ Class Fitbit.Api.Client.requests.getDevices Extends Fitbit.Api.Client.requests.G
 
 Parameter METHOD = "get";
 
-Parameter URL = "/1/user/-/devices.json";
+Parameter URL = "/pairedDevices";
 
 Property %Consume As %String(MAXLEN = "");
 

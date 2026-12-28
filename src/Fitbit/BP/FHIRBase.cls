@@ -100,10 +100,88 @@ Method SendFHIRRequest(pRequest As HS.FHIRServer.Interop.Request) As %DynamicObj
     return reply
 }
 
-/// Save Device
-Method SaveDevice(patientId As %String, timezone As %String, fitbitDevice As Fitbit.Api.Client.model.Device)
+XData sampleDeviceResponse [ MimeType = application/json ]
 {
-    set id = patientId _ "." _ fitbitDevice.DeviceId
+{
+  "pairedDevices": [
+    {
+      "name": "users/7956251254760918743/pairedDevices/2430439086",
+      "deviceType": "TRACKER",
+      "batteryStatus": "Empty",
+      "lastSyncTime": "2026-12-28T07:41:17Z",
+      "deviceVersion": "MobileTrack",
+      "features": [
+        "DISTANCE",
+        "CALORIES",
+        "STEPS"
+      ]
+    },
+    {
+      "name": "users/7956251254760918743/pairedDevices/2941466004",
+      "deviceType": "TRACKER",
+      "batteryStatus": "Medium",
+      "batteryLevel": 57,
+      "lastSyncTime": "2026-12-28T08:30:15Z",
+      "deviceVersion": "Charge 6",
+      "macAddress": "4C73AFB18C6E",
+      "features": [
+        "SLEEP",
+        "STATUS_CHARACTERISTIC",
+        "TUTORIAL_SUPPORTED",
+        "TRACKER_CHANNEL_CHARACTERISTIC",
+        "SPO2",
+        "ACTIVE_MINUTES",
+        "BONDING",
+        "TIME_SERVICE",
+        "GPS",
+        "NIGHTTIME_OXYGEN_SATURATION",
+        "INTERNAL_DEVICE_TEMPERATURE",
+        "YOUTUBE_MUSIC_SUPPORTED",
+        "ACTIVE_ZONE_MINUTES",
+        "CALORIES",
+        "BAT_SIGNAL",
+        "FINITE_IMPROBABILITY",
+        "APP_SYNC",
+        "ASPEN_SUPPORTED",
+        "PING_CHARACTERISTIC",
+        "MOBILE_TO_DEVICE_DEEPLINK",
+        "AUTOCUES",
+        "DISTANCE",
+        "PAYMENTS",
+        "HEART_RATE",
+        "GROK",
+        "MOBILE_DATA",
+        "EVENT_BASED_SYNC_SUPPORTED",
+        "GALLERY",
+        "LIVE_DATA",
+        "SEDENTARY_TIME",
+        "CONNECTED_GPS",
+        "INACTIVITY_ALERTS",
+        "LOCATION_HINT",
+        "DOMAIN_KEY_SYNC",
+        "ADVERTISES_SERIAL",
+        "SMART_SLEEP",
+        "ESTIMATED_OXYGEN_VARIATION",
+        "AUTOSTRIDE",
+        "STEPS"
+      ]
+    },
+    {
+      "name": "users/7956251254760918743/pairedDevices/FX177283C8F844",
+      "deviceType": "SCALE",
+      "batteryStatus": "High",
+      "batteryLevel": 77,
+      "lastSyncTime": "2026-12-28T07:13:07Z",
+      "deviceVersion": "Aria 2"
+    }
+  ]
+}
+}
+
+/// Save Device
+Method SaveDevice(patientId As %String, googleDevice As Fitbit.Api.Client.model.Device)
+{
+    set id = patientId _ "." _ $PIECE(googleDevice.name, "/", *)
 
 	set device = {
 		"resourceType": "Device",
@@ -115,32 +193,24 @@ Method SaveDevice(patientId As %String, timezone As %String, fitbitDevice As Fit
 			}
 		],
 		"status": "active",
-        "serialNumber": (fitbitDevice.DeviceId),
+        "serialNumber": ($PIECE(googleDevice.name, "/", *)),
         "deviceName": [
             {
-                "name": (fitbitDevice.Name),
+                "name": (googleDevice.deviceVersion),
                 "type": "model-name"
             }
         ],
         "type": {
-            "text": (fitbitDevice.Type)
+            "text": (googleDevice.deviceType)
         },
         "property": [
             {
                 "type": {
                     "text": "BatteryLevel"
                 },
-                "valueQuantity": [
-                    {
-                        "value": (fitbitDevice.BatteryPercentage),
-                        "unit": "%",
-                        "system" : "http://unitsofmeasure.org",
-                        "code" : "%"
-                    }
-                ],
                 "valueCode": [
                     {
-                        "text": (fitbitDevice.BatteryLevel)
+                        "text": (googleDevice.batteryStatus)
                     }
                 ]
             }
@@ -150,11 +220,21 @@ Method SaveDevice(patientId As %String, timezone As %String, fitbitDevice As Fit
         },
         "note": [
             {
-                "time": (..FormatDateTime(fitbitDevice.LastSyncTime, timezone)),
-                "text": ("Last synced at " _ $REPLACE($EXTRACT(fitbitDevice.LastSyncTime, 1, 19), "T", " "))
+                "time": (googleDevice.lastSyncTime),
+                "text": ("Last synced at " _ $REPLACE($EXTRACT(googleDevice.lastSyncTime, 1, 19), "T", " "))
             }
         ]
 	}
+
+    if googleDevice.batteryLevel '= ""
+    {
+        set device.property.%Get(0).valueQuantity = [ {
+                "value": (googleDevice.batteryLevel),
+                "unit": "%",
+                "system" : "http://unitsofmeasure.org",
+                "code" : "%"
+            } ]
+    }
 
     do ..UpdateFHIRResource(device, "Device/" _ id)
 }
