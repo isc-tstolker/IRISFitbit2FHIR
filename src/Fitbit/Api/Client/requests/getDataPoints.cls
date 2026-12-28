@@ -23,6 +23,9 @@ Property pageSize As %Integer;
 /// pageToken
 Property pageToken As %String(MAXLEN = "");
 
+/// doReconcile
+Property doReconcile As %Boolean;
+
 Method LoadHttpRequestObject(ByRef httpRequest As %Net.HttpRequest) As %Status
 {
 	Set sc = $$$OK
@@ -34,6 +37,10 @@ Method LoadHttpRequestObject(ByRef httpRequest As %Net.HttpRequest) As %Status
 	if (..pathId '= "")
 	{
 		set ..%URL = ..%URL _ "/" _ ..pathId
+	}
+	elseif ..doReconcile
+	{
+		set ..%URL = ..%URL _ ":reconcile"
 	}
 
 	if (..pageSize '= "")
@@ -73,6 +80,9 @@ Storage Default
 </Value>
 <Value name="7">
 <Value>pathId</Value>
+</Value>
+<Value name="8">
+<Value>doReconcile</Value>
 </Value>
 </Data>
 <DefaultData>getDataPointsDefaultData</DefaultData>

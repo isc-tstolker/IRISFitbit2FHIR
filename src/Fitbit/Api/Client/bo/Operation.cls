@@ -976,12 +976,20 @@ Method getWeightByDateRange(requestMessage As Fitbit.Api.Client.requests.getWeig
 	return ..zzHandleRequest(requestMessage, "getWeightByDateRange", "get", responseMessage)
 }
 
-/// Get weight data points from Google Health API
-/// get /v4/users/me/dataTypes/weight/dataPoints
+/// Get data points from Google Health API
+/// get /v4/users/me/dataTypes/{dataType}/dataPoints
 Method getDataPoints(requestMessage As Fitbit.Api.Client.requests.getDataPoints, Output responseMessage As Fitbit.Api.Client.responses.getDataPoints) As %Status
 {
 	set responseMessage = ##class(Fitbit.Api.Client.responses.getDataPoints).%New()
 	return ..zzHandleRequest(requestMessage, "getDataPoints", "get", responseMessage)
+}
+
+/// Get daily rollup from Google Health API
+/// post /v4/users/me/dataTypes/{dataType}/dataPoints:dailyRollUp
+Method getDailyRollUp(requestMessage As Fitbit.Api.Client.requests.getDailyRollUp, Output responseMessage As Fitbit.Api.Client.responses.GenericResponse) As %Status
+{
+	set responseMessage = ##class(Fitbit.Api.Client.responses.GenericResponse).%New()
+	return ..zzHandleRequest(requestMessage, "getDailyRollUp", "post", responseMessage)
 }
 
 /// Implement operationId : introspect
@@ -1439,6 +1447,9 @@ XData MessageMap
 	</MapItem>
 	<MapItem MessageType="Fitbit.Api.Client.requests.getDataPoints">
 		<Method>getDataPoints</Method>
+	</MapItem>
+	<MapItem MessageType="Fitbit.Api.Client.requests.getDailyRollUp">
+		<Method>getDailyRollUp</Method>
 	</MapItem>
 	<MapItem MessageType="Fitbit.Api.Client.requests.introspect">
 		<Method>introspect</Method>

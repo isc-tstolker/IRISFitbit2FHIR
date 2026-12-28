@@ -280,10 +280,10 @@ Method SaveActivityObservationRange(patientId As %String, timezone As %String, v
 }
 
 /// Helper to save Activity Observation
-Method SaveActivityObservation(patientId As %String, activity As %String, start As %String, end As %String, value As %Numeric, status As %String)
+Method SaveActivityObservation(patientId As %String, activity As %String, start As %String, end As %String, value As %Numeric, status As %String = "final")
 {
     set id = patientId _ "." _ activity _ "." _ $EXTRACT(start, 1, 10)
-    set codeDisplayUnit = $PARAMETER(, $ZCONVERT(activity, "w"))
+    set codeDisplayUnit = $PARAMETER(, activity)
 	set observation = {
 		"resourceType": "Observation",
 		"id": (id),
