@@ -61,35 +61,6 @@ XData OpenAPI [ MimeType = application/json ]
       }
     },
     "/notify": {
-      "get": {
-        "tags": [ 
-          "Notifications"
-        ],
-        "x-ISC_CORS": true,
-        "summary": "Verify Notification Endpoint",
-        "operationId": "VerifyCode",
-        "security": [
-        ],
-        "parameters": [
-          {
-            "name": "verify",
-            "required": false,
-            "in": "query",
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Correct verification Code"
-          },
-          "404": {
-            "description": "Incorrect verification Code"
-          },
-          "500": {
-            "description": "Internal Server Error"
-          }
-        }
-      },
       "post": {
         "tags": [ 
           "Notifications"
@@ -126,42 +97,39 @@ XData OpenAPI [ MimeType = application/json ]
   },
   "definitions": {
     "Notifications": {
-      "type": "array",
-      "items" : {
-        "type": "object",
-        "properties": {
-          "collectionType": {
-            "type": "string",
-            "description": "Type of Notification",
-            "enum": [
-              "activities",
-              "body",
-              "foods",
-              "sleep",
-              "userRevokedAccess",
-              "deleteUser"
-            ]
-          },
-          "date": {
-            "type": "string",
-            "format": "date",
-            "description": "Date of Notification (YYYY-MM-DD)",
-            "example": "2024-03-18"
-          },
-          "ownerId": {
-            "type": "string",
-            "description": "Fitbit UserId",
-            "example": "4D8CR2"
-          },
-          "ownerType": {
-            "type": "string",
-            "description": "ownerType, currently always 'user'",
-            "example": "user"
-          },
-          "subscriptionId": {
-            "type": "string",
-            "description": "Subscription Id"
-          }
+      "type": "object",
+      "properties": {
+        "collectionType": {
+          "type": "string",
+          "description": "Type of Notification",
+          "enum": [
+            "activities",
+            "body",
+            "foods",
+            "sleep",
+            "userRevokedAccess",
+            "deleteUser"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of Notification (YYYY-MM-DD)",
+          "example": "2024-03-18"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Fitbit UserId",
+          "example": "4D8CR2"
+        },
+        "ownerType": {
+          "type": "string",
+          "description": "ownerType, currently always 'user'",
+          "example": "user"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "description": "Subscription Id"
         }
       }
     }

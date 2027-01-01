@@ -4,10 +4,10 @@ Include Ensemble
 Class Fitbit.BP.HandleNotification Extends Fitbit.BP.FHIRBase [ ClassType = persistent ]
 {
 
-Parameter SETTINGS = "FitbitWebAPI:Basic,FHIRInterop:Basic";
+Parameter SETTINGS = "GoogleHealthAPI:Basic,FHIRInterop:Basic";
 
 /// Where to send the API requests
-Property FitbitWebAPI As Ens.DataType.ConfigName [ InitialExpression = "FitbitWebAPI" ];
+Property GoogleHealthAPI As Ens.DataType.ConfigName [ InitialExpression = "GoogleHealthAPI" ];
 
 /// HandleNotification is called Async
 Method OnRequest(pRequest As Fitbit.Msg.NotificationRequest, Output pResponse As Ens.Response) As %Status
@@ -71,7 +71,7 @@ Method GetActivityForDate(userId As %String, date As %String) As Fitbit.Api.Clie
 	set request.UserId = userId
 	set request.pathdate = date
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getActivitiesByDate
 
@@ -85,7 +85,7 @@ Method GetWeightForDate(userId As %String, date As %String) As Fitbit.Api.Client
 	set request.UserId = userId
 	set request.pathdate = date
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getWeightByDate
 
@@ -97,7 +97,7 @@ Storage Default
 <Data name="HandleNotificationDefaultData">
 <Subscript>"HandleNotification"</Subscript>
 <Value name="1">
-<Value>FitbitWebAPI</Value>
+<Value>GoogleHealthAPI</Value>
 </Value>
 </Data>
 <DefaultData>HandleNotificationDefaultData</DefaultData>

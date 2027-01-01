@@ -84,11 +84,11 @@ ClassMethod OnPreHTTP() As %Boolean [ ServerOnly = 1 ]
 
 			set %response.Redirect = config."auth_uri" _
 								    "?response_type=code" _
-									"&client_id=" _  config."client_id" _
+									"&client_id=" _ config."client_id" _
 									"&redirect_uri=" _ config."redirect_uri" _
 									"&code_challenge=" _ ##class(%OAuth2.Utils).Base64UrlEncode($System.Encryption.SHAHash(256, codeVerifier)) _
 									"&code_challenge_method=S256" _
-									"&scope=openid https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email " _ ##class(Fitbit.Api.Client.bo.Operation).GetRequestedScopes() _
+									"&scope=openid https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/cloud-healthcare https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email " _ ##class(Fitbit.Api.Client.bo.Operation).GetRequestedScopes() _
 									"&access_type=offline" _
 									"&prompt=consent" _
 									"&state=" _ "sate"

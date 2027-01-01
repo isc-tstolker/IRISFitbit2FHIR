@@ -39,6 +39,9 @@ Property given As %String(MAXLEN = "");
 /// Family name
 Property family As %String(MAXLEN = "");
 
+/// Is Admin?
+Property IsAdmin As %Boolean;
+
 /// CreateOrUpdateUser
 ClassMethod CreateOrUpdateUserFromToken(token As %DynamicObject, Output userId As %String) As %Status
 {
@@ -111,7 +114,24 @@ ClassMethod GetTokenForUser(userId As %String) As Fitbit.DB.UserTokens
 /// Get AccessToken for User
 ClassMethod GetAccessTokenForUser(userId As %String) As %String
 {
-    if ..UserIdIndexExists(userId)
+    if (userId '= +userId) // email address
+    {
+		set result = ##class(%SQL.Statement).%ExecDirect(, "SELECT UserId FROM Fitbit_DB.UserTokens Where email = ?", userId)
+
+		if result.%SQLCODE < 0
+		{
+			throw ##class(%Exception.SQL).CreateFromSQLCODE(result.%SQLCODE,result.%Message)
+		}
+
+		if 'result.%Next()
+		{
+			$$$ThrowOnError($$$ERROR($$$GeneralError, "No user with email address '" _ userId _ "' found"))
+        }
+
+        set userId = result.UserId
+    }
+    
+    if ..UserIdIndexExists(userId) 
     {
         #dim userToken as Fitbit.DB.UserTokens = ..UserIdIndexOpen(userId)
 
@@ -249,6 +269,9 @@ Storage Default
 </Value>
 <Value name="12">
 <Value>family</Value>
+</Value>
+<Value name="13">
+<Value>IsAdmin</Value>
 </Value>
 </Data>
 <DataLocation>^Fitbit.DB.UserTokensD</DataLocation>

@@ -5,7 +5,7 @@ Class Fitbit.Api.v1.impl Extends Fitbit.Api.RestHelper [ ProcedureBlock ]
 {
 
 /// If ExposeServerExceptions is true, then details of internal errors will be exposed.
-Parameter ExposeServerExceptions = 0;
+Parameter ExposeServerExceptions = 1;
 
 /// Get Swagger spec of this API
 ClassMethod OpenAPI() As %DynamicObject
@@ -26,37 +26,36 @@ ClassMethod OpenAPI() As %DynamicObject
 	return specification
 }
 
-/// Verify Notification Endpoint<br/>
-/// The method arguments hold values for:<br/>
-///     verify<br/>
-ClassMethod VerifyCode(verify As %String) As %String
-{
-    set verificationCode = $GET(verify)
-
-    if verificationCode = ""
-    {
-	    do ..%SetStatusCode(..#HTTP200OK)
-        return "Hello, nice to hear from you!"
-    }
-
-    set expected = ##class(Fitbit.Api.Client.bo.Operation).GetConfigValue("VerificationCode", 0)
-
-    if verificationCode '= expected
-    {
-        do ..%SetStatusCode(..#HTTP404NOTFOUND)
-        return "Invalid verificationCode '" _ verificationCode _ "' received, expected '" _ expected _ "'"
-    }
-
-    do ..%SetStatusCode(..#HTTP204NOCONTENT)
-    return ""
-}
-
 /// Handle Notifications<br/>
 /// The method arguments hold values for:<br/>
 ///     notifications, List of Notifications<br/>
-ClassMethod HandleNotifications(notifications As %DynamicArray) As %String
+ClassMethod HandleNotifications(notifications As %DynamicObject) As %String
 {
-    do ..%SetStatusCode(..#HTTP204NOCONTENT)
+    if '($DATA(%request.CgiEnvs("HTTP_AUTHORIZATION"), authorization) && ..CheckAuthorization(authorization))
+    {
+        if (notifications.type = "verification")
+        {
+            $$$LOGINFO("Google Verification without Authoriation received")
+        }
+        else
+        {
+            $$$LOGERROR("Notification received without Authoriation")
+        }
+
+        do ..%SetStatusCode(..#HTTP401UNAUTHORIZED)
+        return "" 
+    }
+
+    do ..%SetStatusCode(..#HTTP201CREATED)
+
+    if (notifications.type = "verification")
+    {
+        $$$LOGINFO("Google Verification with Authorization received")
+        return ""
+    }
+
+    $$$LOGINFO("Google Notification received")
+    $$$TRACE(notifications.%ToJSON())
 
     #dim tService as Fitbit.BS.StartProcessService
 
@@ -68,25 +67,36 @@ ClassMethod HandleNotifications(notifications As %DynamicArray) As %String
         return ""
     }
 
-    for index = 1:1:notifications.%Size()
-    {
-        set notification = notifications.%Get(index - 1)
+    #dim request as Fitbit.Msg.NotificationRequest = ##class(Fitbit.Msg.NotificationRequest).%New()
 
-        #dim request as Fitbit.Msg.NotificationRequest = ##class(Fitbit.Msg.NotificationRequest).%New()
-        set request.Async = 1
+    do notifications.%ToJSON(request.Payload)
 
-        set sc = request.%JSONImport(notification)
-
-        if $$$ISERR(sc)
-        {
-            $$$LOGERROR("JSONImport(" _ notification.%ToJSON() _ "): " _ $SYSTEM.Status.GetErrorText(sc))
-            continue
-        }
-
-        do tService.ProcessInput(request)
-    }
+    do tService.ProcessInput(request)
 
     return ""
+}
+
+/// Check the Authorization
+ClassMethod CheckAuthorization(authorization As %String) As %Boolean
+{
+    if ($PIECE(authorization, " ") '= "Basic")
+    {
+        return 0
+    }
+
+    set usernameAndPassword = $SYSTEM.Encryption.Base64Decode(($PIECE(authorization, " ", 2)))
+
+    if ($PIECE(usernameAndPassword, ":", 1) '= "Fitbit2FHIR" )
+    {
+        return 0
+    }
+
+    if ($PIECE(usernameAndPassword, ":", 2) '= ##class(Fitbit.BP.AddOrUpdateUser).#GoogleSecret)
+    {
+        return 0
+    }
+
+    return 1
 }
 
 }

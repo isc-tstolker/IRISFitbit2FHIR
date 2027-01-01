@@ -27,7 +27,6 @@ ClassMethod OnPage() As %Status
 	}
 
 	// Now also call BP AddOrUpdateUser
-
 	do ##class(Fitbit.BS.StartProcessService).StartAddOrUpdateUserProcess(userId)
 
 	&html<<!doctype html>

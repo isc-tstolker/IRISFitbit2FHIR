@@ -50,7 +50,7 @@ ClassMethod GetConfigValue(name As %String, doEncode As %Boolean = 1) As %String
 	}
 	else
 	{
-		set value = ##class(Ens.Director).GetItemSettingValue("||FitbitWebAPI", "Host", name, .sc)
+		set value = ##class(Ens.Director).GetItemSettingValue("||GoogleHealthAPI", "Host", name, .sc)
 	}
 
 	if (doEncode)

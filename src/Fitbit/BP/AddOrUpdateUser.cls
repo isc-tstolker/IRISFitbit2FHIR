@@ -8,13 +8,23 @@ Include Ensemble
 Class Fitbit.BP.AddOrUpdateUser Extends Ens.BusinessProcess [ ClassType = persistent ]
 {
 
-Parameter SETTINGS = "GetUserData:Basic,FitbitWebAPI:Basic";
+Parameter GoogleSecret = "TV3oNnaumS9ETiP1MFbjIA3tqrnur8mr";
+
+Parameter NotificationUrl = "https://iris.dev.iscdev.nl/fitbit/notify";
+
+/// Google project number
+Property GoogleProjectNumber As %String [ InitialExpression = "21595084277" ];
 
 /// Make empty when you do not want to start the initial download.
 Property GetUserData As Ens.DataType.ConfigName [ InitialExpression = "GetUserData" ];
 
-/// Where to send the API requests
-Property FitbitWebAPI As Ens.DataType.ConfigName [ InitialExpression = "FitbitWebAPI" ];
+/// Where to send the Google Health API requests
+Property GoogleHealthAPI As Ens.DataType.ConfigName [ InitialExpression = "GoogleHealthAPI" ];
+
+/// Where to send the remaining Google API requests
+Property GoogleAPI As Ens.DataType.ConfigName [ InitialExpression = "GoogleAPI" ];
+
+Parameter SETTINGS = "GoogleProjectNumber:Basic,GetUserData:Basic,GoogleHealthAPI:Basic,GoogleAPI:Basic";
 
 /// AddOrUpdateUser is called Async
 Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output pResponse As Ens.Response) As %Status
@@ -26,26 +36,35 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 		// Determine which subscriptions are allowed
 		set scopes = ##class(Fitbit.DB.UserTokens).GetScopesForUser(pRequest.UserId)
 
-		// Determine if these Subscriptions already exist, otherwise add!
-		#; #dim subscriptions as Fitbit.Api.Client.model.Subscriptions = ..GetSubscriptions(pRequest.UserId)
+		// Add subscribers, see https://developers.google.com/health/reference/rest/v4/projects.subscribers 
 
-		#; if (scopes [ "activity") && (scopes [ "nutrition") && (scopes [ "profile") && (scopes [ "settings") && (scopes [ "sleep") && (scopes [ "weight")
-		#; {
-		#; 	do subscriptions.Subscribe($THIS, pRequest.UserId ) // Subscribe all
-		#; }
-		#; else // Subscribe what is allowed
-		#; {
-		#; 	if scopes [ "activity" { do subscriptions.Subscribe($THIS, pRequest.UserId , "activities") }
-		#; 	if scopes [ "weight" { do subscriptions.Subscribe($THIS, pRequest.UserId , "body") }
-		#; 	if scopes [ "nutrition" { do subscriptions.Subscribe($THIS, pRequest.UserId , "foods") }
-		#; 	if scopes [ "sleep" { do subscriptions.Subscribe($THIS, pRequest.UserId , "sleep") }
+		// Determine if these subscribers already exist, otherwise add!
+		#dim subscribers as %DynamicArray = ..ListSubscribers()
+		set found = 0
 
-		#; 	do subscriptions.Subscribe($THIS, pRequest.UserId , "userRevokedAccess") // Always allowed
-		#; }
+		if $ISOBJECT(subscribers)
+		{
+			for index = 1:1:subscribers.%Size()
+			{
+				set subscriber = subscribers.%Get(index - 1)
 
-		#; do subscriptions.DeleteUnusedSubscriptions($THIS)
+				if subscriber.endpointUri = ..#NotificationUrl
+				{
+					$$$LOGINFO("There is already a subscriber for endpoint " _ ..#NotificationUrl)
+					set found = 1
+					quit
+				}
+			}
+		}
 
-		if ..GetUserData '= ""
+		if 'found
+		{
+			$$$LOGWARNING("No subscriber found for endpoint " _ ..#NotificationUrl _ "; creating a new one")
+			do ..CreateSubscriber()
+		}
+
+
+		if (..GetUserData '= "")
 		{
 			$$$ThrowOnError(..SendRequestAsync(..GetUserData, pRequest, 0))
 		}
@@ -60,16 +79,46 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 	return sc
 }
 
-/// Get subscriptions
-Method GetSubscriptions(userId As %String) As Fitbit.Api.Client.model.Subscriptions
+/// List subscribers
+Method ListSubscribers() As %DynamicArray
 {
-	set request = ##class(Fitbit.Api.Client.requests.getSubscriptionsList).%New()
-	set request.UserId = userId
+	set request = ##class(Google.GetRequest).%New()
+	set request.Path = "/projects/" _ ..GoogleProjectNumber _ "/subscribers"
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
-	#dim response as Fitbit.Api.Client.responses.getSubscriptionsList
+	$$$ThrowOnError(..SendRequestSync(..GoogleAPI, request, .response))
+	#dim response as Google.Response
 
-	return response.Subscriptions
+	return {}.%FromJSON(response.EntityBody).subscribers
+}
+
+/// Create subscriber
+Method CreateSubscriber() As %DynamicArray
+{
+	set request = ##class(Google.PostRequest).%New()
+	set request.Path = "/projects/" _ ..GoogleProjectNumber _ "/subscribers"
+	set payload = {
+		"endpointUri": (..#NotificationUrl),
+		"subscriberConfigs": [
+			{
+				"dataTypes": [
+					"weight",
+					"steps",
+					"daily-resting-heart-rate"
+				],
+				"subscriptionCreatePolicy": "AUTOMATIC"
+			}
+		],
+		"endpointAuthorization": {
+			"secret": ("Basic " _ $SYSTEM.Encryption.Base64Encode("Fitbit2FHIR:" _ ..#GoogleSecret))
+		}
+	}
+
+	do payload.%ToJSON(request.EntityBody)
+
+	$$$ThrowOnError(..SendRequestSync(..GoogleAPI, request, .response))
+	#dim response as Google.Response
+
+	return {}.%FromJSON(response.EntityBody)
 }
 
 Storage Default
@@ -77,10 +126,16 @@ Storage Default
 <Data name="AddOrUpdateUserDefaultData">
 <Subscript>"AddOrUpdateUser"</Subscript>
 <Value name="1">
-<Value>GetUserData</Value>
+<Value>GoogleProjectNumber</Value>
 </Value>
 <Value name="2">
-<Value>FitbitWebAPI</Value>
+<Value>GetUserData</Value>
+</Value>
+<Value name="3">
+<Value>GoogleHealthAPI</Value>
+</Value>
+<Value name="4">
+<Value>GoogleAPI</Value>
 </Value>
 </Data>
 <DefaultData>AddOrUpdateUserDefaultData</DefaultData>

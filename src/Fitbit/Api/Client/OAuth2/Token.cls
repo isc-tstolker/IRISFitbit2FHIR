@@ -52,6 +52,43 @@ ClassMethod GetToken(code As %String, codeVerifier As %String, Output sc As %Sta
 	}
 }
 
+/// Get Token with Client Credentials
+ClassMethod GetClientCredentialToken(scopes As %String, Output sc As %Status) As %DynamicObject
+{
+	set sc = $$$OK
+
+	try
+	{
+        set config = ##class(Fitbit.Authorize).GetConfig()
+        set request = ##class(%Net.HttpRequest).%New()
+        set request.SSLConfiguration = "Default"
+        set request.FollowRedirect = 1
+        do request.InsertFormData("grant_type", "client_credentials")
+        do request.InsertFormData("client_id", config."client_id")
+        do request.InsertFormData("client_secret", config."client_secret")
+        do request.InsertFormData("scopes", scopes)
+        
+        set sc = request.Post(config."token_uri")
+
+        if $$$ISERR(sc) { return {} }
+
+        set token = request.HttpResponse.Data.Read()
+        
+        if request.HttpResponse.StatusCode '= 200
+        {
+            set sc = $$$ERROR($$$GeneralError, "HTTP status " _ request.HttpResponse.StatusCode _ ", message: " _ token)
+            return {}
+        }
+        
+        return ##class(%DynamicAbstractObject).%FromJSON(token)
+	}
+	catch ex
+	{
+		set sc = ex.AsStatus()
+        return {}
+	}
+}
+
 /// Get new token using refresh
 /// https://api.fitbit.com/oauth2/token
 ///  -H "Authorization: Basic MjI3UDgzOjVhNjhhMTFjMjUxYzhlMzEzYmFlMDc4MzAwNTIzN2Rh"  \

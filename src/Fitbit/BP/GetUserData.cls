@@ -4,10 +4,10 @@ Include (%occErrors, Ensemble)
 Class Fitbit.BP.GetUserData Extends Fitbit.BP.FHIRBase [ ClassType = persistent ]
 {
 
-Parameter SETTINGS = "FitbitWebAPI:Basic,FHIRInterop:Basic";
+Parameter SETTINGS = "GoogleHealthAPI:Basic,FHIRInterop:Basic";
 
 /// Where to send the API requests
-Property FitbitWebAPI As Ens.DataType.ConfigName [ InitialExpression = "FitbitWebAPI" ];
+Property GoogleHealthAPI As Ens.DataType.ConfigName [ InitialExpression = "GoogleHealthAPI" ];
 
 /// GetUserData
 Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output pResponse As Ens.Response) As %Status
@@ -173,7 +173,7 @@ Method GetProfile(googleId as %String) As %DynamicObject
 	set request = ##class(Fitbit.Api.Client.requests.getProfile).%New()
 	set request.UserId = googleId
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getProfile
 
@@ -186,7 +186,7 @@ Method GetIdentity(googleId as %String) As %DynamicObject
 	set request = ##class(Fitbit.Api.Client.requests.getIdentity).%New()
 	set request.UserId = googleId
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getIdentity
 
@@ -378,7 +378,7 @@ Method GetGoogleHealthDailyRollUp(googleId As %String, dataType As %String, star
 	set request.windowSizeDays = windowSizeDays
 	set request.pageToken = pageToken
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.GenericResponse
 
@@ -398,7 +398,7 @@ Method GetGoogleHealthDataPoints(googleId As %String, dataType As %String, ByRef
 	set request.pageToken = pageToken
 	set request.doReconcile = doReconcile
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getDataPoints
 
@@ -416,7 +416,7 @@ Method GetLastGoogleHealthDataPoint(googleId As %String, dataType As %String) As
 	set request.pathDataType = dataType
 	set request.pageSize = 1
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getDataPoints
 
@@ -431,7 +431,7 @@ Method GetGoogleHealthDataPointById(googleId As %String, dataType As %String, id
 	set request.pathDataType = dataType
 	set request.pathId = id
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 
 	#dim response as Fitbit.Api.Client.responses.getDataPoints
 
@@ -444,7 +444,7 @@ Method GetDevices(googleId As %String) As %DynamicObject
 	set request = ##class(Fitbit.Api.Client.requests.getDevices).%New()
 	set request.UserId = googleId
 
-	$$$ThrowOnError(..SendRequestSync(..FitbitWebAPI, request, .response))
+	$$$ThrowOnError(..SendRequestSync(..GoogleHealthAPI, request, .response))
 	#dim response As Fitbit.Api.Client.responses.getDevices
 
 	return ##class(%DynamicAbstractObject).%FromJSON(response.body)
@@ -455,7 +455,7 @@ Storage Default
 <Data name="GetUserDataDefaultData">
 <Subscript>"GetUserData"</Subscript>
 <Value name="1">
-<Value>FitbitWebAPI</Value>
+<Value>GoogleHealthAPI</Value>
 </Value>
 </Data>
 <DefaultData>GetUserDataDefaultData</DefaultData>
