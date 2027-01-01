@@ -4,10 +4,10 @@ Include (%occErrors, Ensemble)
 Class Fitbit.BP.GetUserData Extends Fitbit.BP.FHIRBase [ ClassType = persistent ]
 {
 
-Parameter SETTINGS = "GoogleHealthAPI:Basic,FHIRInterop:Basic";
-
 /// Where to send the API requests
 Property GoogleHealthAPI As Ens.DataType.ConfigName [ InitialExpression = "GoogleHealthAPI" ];
+
+Parameter SETTINGS = "GoogleHealthAPI:Basic";
 
 /// GetUserData
 Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output pResponse As Ens.Response) As %Status
@@ -17,9 +17,11 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 
 	try
 	{
+		set isSyncForNotification = pRequest.%IsA("Fitbit.Msg.NotificationRequest")
 		set scopes = ##class(Fitbit.DB.UserTokens).GetScopesForUser(pRequest.UserId, .startDate)
+		set identity = ""
 
-		if scopes [ "profile"
+		if (scopes [ "profile") && 'isSyncForNotification
 		{
 			set accessToken = ##class(Fitbit.DB.UserTokens).GetTokenForUser(pRequest.UserId)
 
@@ -39,6 +41,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			///   "healthUserId": "7956251254760918743"
 			/// }
 			set patientId = ..CreateOrUpdatePatient(accessToken, identity)
+			set identity.patientId = patientId
 		}
 		else // Assume defaults
 		{
@@ -64,6 +67,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 		{
 			set startDate = profile.MemberSince
 		}
+
 		set newstartDate = $ZDATETIME($HOROLOG, 3, 5)
 
 		if (scopes [ "activity")
@@ -73,7 +77,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			do ..SyncDailyRestingHeartRate(pRequest.UserId, patientId, startDate)
 		}
 
-		if (scopes [ "health")
+		if (scopes [ "health") && 'isSyncForNotification
 		{
 			// Get length and pass to sync weight for BMI calculations
 			set heightDataPoint = ..GetLastGoogleHealthDataPoint(pRequest.UserId, "height")
@@ -88,7 +92,7 @@ Method OnRequest(pRequest As Fitbit.Api.Client.requests.GenericRequest, Output p
 			do ..SyncWeight(pRequest.UserId, patientId, height, startDate)
 		}
 
-		do ##class(Fitbit.DB.UserTokens).UpdateLastSynchronized(pRequest.UserId, newstartDate)
+		do ##class(Fitbit.DB.UserTokens).UpdateIdentityAndLastSynchronized(pRequest.UserId, newstartDate, identity)
 	}
 	catch ex
 	{
@@ -149,6 +153,11 @@ Method CreateOrUpdatePatient(profile As Fitbit.DB.UserTokens, identity As %Dynam
 /// Set the given identifier to the specified value
 ClassMethod SetIdentifier(resource As %DynamicObject, system As %String, value as %String)
 {
+	if value = ""
+	{
+		return
+	}
+
 	for index = 1:1:resource.identifier.%Size()
 	{
 		set identifier = resource.identifier.%Get(index - 1)
@@ -196,7 +205,7 @@ Method GetIdentity(googleId as %String) As %DynamicObject
 /// Sync historic Activity Observations
 Method SyncActivity(googleId As %String, patientId As %String, startDate As %String, dataType As %String)
 {
-	set endDate = $ZDATE(-1 + $HOROLOG, 3)
+	set endDate = $ZDATE(+$HOROLOG, 3)
 	set pageToken = ""
 
 	for
@@ -423,7 +432,7 @@ Method GetLastGoogleHealthDataPoint(googleId As %String, dataType As %String) As
 	return ##class(%DynamicAbstractObject).%FromJSON(response.body).dataPoints.%Get(0)
 }
 
-/// Get last dataPoint
+/// Get dataPoint by Id
 Method GetGoogleHealthDataPointById(googleId As %String, dataType As %String, id as %String) As %DynamicObject
 {
 	set request = ##class(Fitbit.Api.Client.requests.getDataPoints).%New()

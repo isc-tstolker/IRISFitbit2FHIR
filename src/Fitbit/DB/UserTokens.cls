@@ -4,10 +4,18 @@ Include Ensemble
 Class Fitbit.DB.UserTokens Extends %Persistent
 {
 
-/// Fitbit UserId
+/// UserId
 Property UserId As %String;
 
 Index UserIdIndex On UserId [ Unique ];
+
+/// Health UserId
+Property HealthUserId As %String;
+
+Index HealthUserIdIndex On UserId [ Unique ];
+
+/// PatientId, can be the Fitbit (legacy) Id if that exists
+Property PatientId As %String;
 
 /// Access Token
 Property AccessToken As %String(MAXLEN = "");
@@ -111,10 +119,26 @@ ClassMethod GetTokenForUser(userId As %String) As Fitbit.DB.UserTokens
     return ""
 }
 
+/// Get the UserId for a Health User
+ClassMethod GetUserIdForHealthUser(healthUserId As %String, Output patientId As %String) As %String
+{
+
+    if ..HealthUserIdIndexExists(healthUserId) 
+    {
+        #dim userToken As Fitbit.DB.UserTokens = ..HealthUserIdIndexOpen(healthUserId)
+        
+        set patientId = userToken.PatientId
+        return userToken.UserId
+    }
+
+    set patientId = ""
+    return ""
+}
+
 /// Get AccessToken for User
 ClassMethod GetAccessTokenForUser(userId As %String) As %String
 {
-    if (userId '= +userId) // email address
+    if (userId [ "@") // email address
     {
 		set result = ##class(%SQL.Statement).%ExecDirect(, "SELECT UserId FROM Fitbit_DB.UserTokens Where email = ?", userId)
 
@@ -133,40 +157,44 @@ ClassMethod GetAccessTokenForUser(userId As %String) As %String
     
     if ..UserIdIndexExists(userId) 
     {
-        #dim userToken as Fitbit.DB.UserTokens = ..UserIdIndexOpen(userId)
-
-        // Deal with token that is about to expire by refreshing it
-        set now = ##class(%OAuth2.Utils).TimeInSeconds($ZTIMESTAMP, -10)
-        set expiry = $ZDATETIME($ZDATETIMEH(userToken.UTCExpiryDateTime, 3, 5), -2)
-        #; W "now: ",now,"; expiry: ",expiry,!
-        #; $$$TRACE("now: "_now_" expiry: "_expiry)
-
-        if now >= expiry
-        {
-            $$$TRACE("Token expired, now refreshing:")
-
-            set token = ##class(Fitbit.Api.Client.OAuth2.Token).GetTokenUsingRefresh(userToken.RefreshToken, .sc)
-
-            if $$$ISERR(sc)
-            {
-                $$$LOGERROR("GetTokenUsingRefresh failed: " _ sc)
-                return ""
-            }
-
-            set sc = ..UpdateUserFromToken(userToken, token)
-
-            if $$$ISERR(sc)
-            {
-                $$$LOGERROR("Update UserToken failed: " _ sc)
-                return ""
-            }
-        }
-
-        #; $$$TRACE("Returning AccessToken for user " _ userId _ ": " _ userToken.AccessToken)
-        return userToken.AccessToken
+        return ..GetToken(..UserIdIndexOpen(userId))
     }
 
     return ""
+}
+
+/// Get a valid token
+ClassMethod GetToken(userToken As Fitbit.DB.UserTokens) As %String
+{
+    // Deal with token that is about to expire by refreshing it
+    set now = ##class(%OAuth2.Utils).TimeInSeconds($ZTIMESTAMP, -10)
+    set expiry = $ZDATETIME($ZDATETIMEH(userToken.UTCExpiryDateTime, 3, 5), -2)
+    #; W "now: ",now,"; expiry: ",expiry,!
+    #; $$$TRACE("now: "_now_" expiry: "_expiry)
+
+    if now >= expiry
+    {
+        $$$TRACE("Token expired, now refreshing:")
+
+        set token = ##class(Fitbit.Api.Client.OAuth2.Token).GetTokenUsingRefresh(userToken.RefreshToken, .sc)
+
+        if $$$ISERR(sc)
+        {
+            $$$LOGERROR("GetTokenUsingRefresh failed: " _ sc)
+            return ""
+        }
+
+        set sc = ..UpdateUserFromToken(userToken, token)
+
+        if $$$ISERR(sc)
+        {
+            $$$LOGERROR("Update UserToken failed: " _ sc)
+            return ""
+        }
+    }
+
+    #; $$$TRACE("Returning AccessToken for user " _ userId _ ": " _ userToken.AccessToken)
+    return userToken.AccessToken
 }
 
 /// Get scopes for User
@@ -201,14 +229,20 @@ ClassMethod UpdateTimezone(userId As %String, timezone As %String) As %Status
     return sc
 }
 
-/// Update LastSynchronized
-ClassMethod UpdateLastSynchronized(userId As %String, lastSynchronized As %String) As %Status
+/// Update Identity and LastSynchronized
+ClassMethod UpdateIdentityAndLastSynchronized(userId As %String, lastSynchronized As %String, identity As %DynamicObject) As %Status
 {
     set sc = $$$OK
 
     if ..UserIdIndexExists(userId)
     {
         #dim userToken as Fitbit.DB.UserTokens = ..UserIdIndexOpen(userId)
+
+        if $ISOBJECT(identity)
+        {
+            set userToken.HealthUserId = identity.healthUserId
+            set userToken.PatientId = identity.patientId
+        }
 
         set userToken.LastSynchronized = lastSynchronized
 
@@ -272,6 +306,12 @@ Storage Default
 </Value>
 <Value name="13">
 <Value>IsAdmin</Value>
+</Value>
+<Value name="14">
+<Value>HealthUserId</Value>
+</Value>
+<Value name="15">
+<Value>PatientId</Value>
 </Value>
 </Data>
 <DataLocation>^Fitbit.DB.UserTokensD</DataLocation>

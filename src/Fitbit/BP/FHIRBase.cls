@@ -23,6 +23,8 @@ Parameter SessionApplication As STRING = "/fitbitfhir";
 /// Where to send the FHIR requests
 Property FHIRInterop As Ens.DataType.ConfigName [ InitialExpression = "FHIRInterop" ];
 
+Parameter SETTINGS = "FHIRInterop:Basic";
+
 /// Execute a FHIR Search and return the Bundle
 Method GetFHIRResource(resourceType As %String, id As %String) As %DynamicObject
 {
@@ -66,8 +68,17 @@ Method UpdateFHIRResource(resource As %DynamicObject, key As %String)
 	}
 }
 
+/// Delete a FHIR resource
+Method DeleteFHIRResource(key As %String)
+{
+	if (..SendFHIRResource("DELETE", , key) = "")
+	{
+		$$$ThrowOnError($$$ERROR($$$GeneralError, "Failed to DELETE key in the FHIR Store"))
+	}
+}
+
 /// Send a FHIR resource to the target system
-Method SendFHIRResource(method As %String, resource As %DynamicObject, requestPath As %String, queryString As %String = "") As %DynamicObject
+Method SendFHIRResource(method As %String, resource As %DynamicObject = "", requestPath As %String, queryString As %String = "") As %DynamicObject
 {
 	#dim request as HS.FHIRServer.Interop.Request = ##class(HS.FHIRServer.Interop.Request).%New()
     set request.Request.SessionApplication = ..#SessionApplication
@@ -76,7 +87,11 @@ Method SendFHIRResource(method As %String, resource As %DynamicObject, requestPa
     set request.Request.QueryString = queryString
     set request.Request.RequestFormatCode = $$$FHIRContentCodeJSON
     set request.Request.ResponseFormatCode = $$$FHIRContentCodeJSON
-    set request.QuickStreamId = ##class(Fitbit.Util.QuickStreamHelper).CreateQuickStream(resource)
+
+    if $ISOBJECT(resource)
+    {
+        set request.QuickStreamId = ##class(Fitbit.Util.QuickStreamHelper).CreateQuickStream(resource)
+    }
     
     return ..SendFHIRRequest(request)
 }
@@ -240,7 +255,7 @@ Method SaveDevice(patientId As %String, googleDevice As Fitbit.Api.Client.model.
 }
 
 /// Save Activity Time-Based Measure Observations for the specified day
-Method SaveActivityObservations(patientId As %String, timezone As %String, date As %String, activities As Fitbit.Api.Client.model.Activities)
+Method SaveActivityObservations(patientId As %String, date As %String, activities As Fitbit.Api.Client.model.Activities)
 {
     set today = $ZDATE($HOROLOG, 3)
     set start = ..FormatDateTime(date _ "T00:00:00", timezone)
